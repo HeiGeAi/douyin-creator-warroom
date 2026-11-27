@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/cover.png" alt="douyin-creator-warroom · 抖音创作者三维作战室" width="100%">
+  <img src="assets/cover.png" alt="douyin-creator-warroom · 抖音创作者三维作战室完整界面" width="100%">
 </div>
 
 # douyin-creator-warroom
@@ -7,33 +7,49 @@
 <div align="center">
 
 ![Version](https://img.shields.io/badge/version-1.0.0-07C160.svg)
+[![豆包工作在线成品](https://img.shields.io/badge/DoubaoWork-在线成品体验-07C160.svg)](https://xcqpxcghoc.doubao.link/app/app_17jve3btpnk)
+[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-免登录镜像-2563EB.svg)](https://heigeai.github.io/douyin-creator-warroom/)
 ![Three.js](https://img.shields.io/badge/3D-Three.js%20r149-0e7490.svg)
-![Zero Backend](https://img.shields.io/badge/backend-none%20%7C%20100%25%20local-2563EB.svg)
-![DoubaoWork](https://img.shields.io/badge/DoubaoWork-one--click%20clone-orange.svg)
+![Zero Backend](https://img.shields.io/badge/backend-none%20%7C%20100%25%20local-1f2937.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 **抖音创作者三维作战室 · 丢给豆包工作就能一键复刻的 3D 数据复盘台 | Interactive 3D Douyin Creator Analytics War Room**
 
 把密密麻麻的后台纯文字报表，变成会旋转的 3D 玻璃幕墙摩天楼、流水转化漏斗与太阳系爆款象限，纯本地浏览器运行，零后端、零数据外传。
 
-[在线免登录体验](https://heigeai.github.io/douyin-creator-warroom/) • [动态预览](#动态效果预览-live-previews) • [一键复刻](#丢给你的豆包工作一键复刻-one-click-clone) • [本地运行与 CSV 导入](#本地使用与-csv-补录-local--csv) • [English](#english) • [许可证](#许可证-license)
+**[豆包工作官方成品链接](https://xcqpxcghoc.doubao.link/app/app_17jve3btpnk)** • **[GitHub Pages 免登录体验](https://heigeai.github.io/douyin-creator-warroom/)** • [完整界面与动态预览](#完整界面与动态预览-screenshots--live-previews) • [一键复刻](#丢给你的豆包工作一键复刻-one-click-clone) • [本地运行与 CSV 导入](#本地使用与-csv-补录-local--csv) • [English](#english)
 
 </div>
+
+> **在线成品直达**：
+> - 豆包工作官方成品链接：[https://xcqpxcghoc.doubao.link/app/app_17jve3btpnk](https://xcqpxcghoc.doubao.link/app/app_17jve3btpnk)
+> - GitHub Pages 免登录在线体验：[https://heigeai.github.io/douyin-creator-warroom/](https://heigeai.github.io/douyin-creator-warroom/)
 
 ---
 
-## 动态效果预览 Live Previews
+## 完整界面与动态预览 Screenshots & Live Previews
 
-### 三视图丝滑切换（摩天楼沙盘 · 三维流水漏斗 · 太阳系宇宙象限）
+### 1. 全屏界面总览（顶部封面为视图 A：作品能量柱矩阵）
+
+| 视图 B：三维流水转化漏斗（完整界面） | 视图 C：太阳系爆款象限分布（完整界面） |
+|---|---|
+| <img src="assets/previews/screen-view-b-funnel.png" alt="视图 B 三维流水转化漏斗完整界面" width="100%"> | <img src="assets/previews/screen-view-c-cosmos.png" alt="视图 C 太阳系爆款象限分布完整界面" width="100%"> |
+| 曝光 → 2 秒留存 → 5 秒留存 → 完整完播 → 深度互动 → 精准涨粉六层收窄，红标最大断层 | 5 秒完播 × 互动率三维深空坐标，带环土星标爆款、蓝绿地球标高完播、红火星标低留存预警 |
+
+| 一键导出 Markdown 复盘简报 | 本地 CSV 补录弹窗（零上传纯本地计算） |
+|---|---|
+| <img src="assets/previews/screen-brief-modal.png" alt="一键复盘简报弹窗界面" width="100%"> | <img src="assets/previews/screen-csv-modal.png" alt="本地 CSV 补录导入弹窗界面" width="100%"> |
+| 自动输出周期数据总览、Top3 标杆拆解与下期选题钩子，支持一键复制或下载 `.md` | 拖拽或选择本地 CSV 即刻重算全部 3D 视图与雷达指标，所有数据仅在浏览器内存处理 |
+
+### 2. 实机 3D 交互动态演示（GIF）
 
 <div align="center">
-  <img src="assets/previews/demo-3views.gif" alt="三视图丝滑切换动态演示" width="88%">
+  <img src="assets/previews/demo-3views.gif" alt="三视图丝滑切换动态演示" width="84%">
 </div>
 
-| 视图 A：作品能量柱矩阵（七构件摩天楼 + 雷达联动） | 视图 B：六层三维流水转化漏斗 | 视图 C：太阳系爆款象限分布 |
-|---|---|---|
-| <img src="assets/previews/view-a-skyscrapers.gif" alt="视图 A 摩天楼沙盘与雷达联动" width="100%"> | <img src="assets/previews/view-b-funnel.gif" alt="视图 B 三维流水漏斗" width="100%"> | <img src="assets/previews/view-c-cosmos.gif" alt="视图 C 太阳系宇宙象限" width="100%"> |
-| 柱高映射播放量，翡翠绿标高完播，红帽标低留存预警，点击联动右侧五维雷达体检 | 曝光、2 秒留存、5 秒留存、完整完播、深度互动、精准涨粉六层收窄，红标最大断层 | 5 秒完播 × 互动率三维空间，高播放爆款为土星环、高完播为地球、低留存预警为火星 |
+| 视图 A：摩天楼拖拽与雷达联动 | 视图 B：六层三维流水转化漏斗 | 视图 C：太阳系爆款象限交互 | 复盘简报与 CSV 补录实录 |
+|---|---|---|---|
+| <img src="assets/previews/view-a-skyscrapers.gif" alt="视图 A 摩天楼沙盘与雷达联动" width="100%"> | <img src="assets/previews/view-b-funnel.gif" alt="视图 B 三维流水漏斗" width="100%"> | <img src="assets/previews/view-c-cosmos.gif" alt="视图 C 太阳系宇宙象限" width="100%"> | <img src="assets/previews/workflow-brief-csv.gif" alt="复盘简报与 CSV 补录交互演示" width="100%"> |
 
 ---
 
@@ -82,9 +98,10 @@
 
 ## 本地使用与 CSV 补录 Local & CSV
 
-### 方式 1：直接在线体验（零安装、免登录）
+### 方式 1：直接在线体验
 
-直接访问 GitHub Pages 演示页：[https://heigeai.github.io/douyin-creator-warroom/](https://heigeai.github.io/douyin-creator-warroom/)
+- **豆包工作官方成品链接**：[https://xcqpxcghoc.doubao.link/app/app_17jve3btpnk](https://xcqpxcghoc.doubao.link/app/app_17jve3btpnk)
+- **GitHub Pages 免登录在线镜像**：[https://heigeai.github.io/douyin-creator-warroom/](https://heigeai.github.io/douyin-creator-warroom/)
 
 ### 方式 2：双击单文件离线运行
 
@@ -136,8 +153,9 @@ douyin-creator-warroom/
 │   ├── app-charts.js                     # 纯 SVG 趋势折线、五维雷达与基因双柱图
 │   ├── app-stage.js                      # Three.js 三视图（七构件摩天楼 / 流水漏斗 / 宇宙象限）
 │   ├── app-ui.js                         # 交互渲染、榜单缩放、CSV 导入与简报弹窗
+│   ├── cover.png                         # 2000×1065 完整全景主示意图（视图 A）
 │   ├── img/advisor.svg                   # 抽象数据参谋标识
-│   └── previews/                         # 动态交互 GIF 预览素材
+│   └── previews/                         # 视图 B/C/简报/CSV 全屏截图与 5 段交互 GIF 预览素材
 ├── data/
 │   ├── douyin.json                       # 脱敏合成示例数据（325 条）
 │   └── app-data.js                       # 内联数据脚本（供 file:// 离线直开）
@@ -162,7 +180,7 @@ douyin-creator-warroom/
 
 - **Three Interactive 3D Views (Three.js)**: 7-part architectural skyscraper matrix (height = views, color = completion health), 6-tier flowing conversion funnel highlighting the steepest drop-off, and a cosmic quadrant scatter plot (Saturn = top views, Earth = high completion, Mars = low retention).
 - **100% Local & Privacy-Safe**: Ships with synthetic demo data (`325` items). Import your own CSV locally in the browser with zero server uploads, or hand this repo to your own DoubaoWork client to sync your logged-in creator dashboard gently and generate daily Markdown reviews.
-- **Instant Try**: Visit the live GitHub Pages demo at [https://heigeai.github.io/douyin-creator-warroom/](https://heigeai.github.io/douyin-creator-warroom/) or open `抖音创作者作战室-演示版.html` directly offline.
+- **Instant Try**: Open the live DoubaoWork hosted app at [https://xcqpxcghoc.doubao.link/app/app_17jve3btpnk](https://xcqpxcghoc.doubao.link/app/app_17jve3btpnk), visit the no-login GitHub Pages demo at [https://heigeai.github.io/douyin-creator-warroom/](https://heigeai.github.io/douyin-creator-warroom/), or open `抖音创作者作战室-演示版.html` directly offline.
 
 ### Quick Start
 
