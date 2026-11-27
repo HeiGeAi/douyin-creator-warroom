@@ -1,0 +1,7 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.receipt.json
+data/douyin_raw.json
+.env
+.env.*

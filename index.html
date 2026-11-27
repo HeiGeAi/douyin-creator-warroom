@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抖音创作者作战室 · 数据参谋（演示版）</title>
+<meta name="description" content="脱敏演示版：抖音创作者数据复盘终端，全部为合成示例数据，不含任何真实账号信息。">
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAaU0lEQVR42l16Wawl13XdHs45Vbfu/N7rkd3N5mypSVGiyEgi7QQRHDjOR4AoMQIjgBMkRj4Cx4ac5CdOFGTwZyAksQWYDi0LoP0nCVYimJJIipRlstlkWmSTbPbMHl93v37zu1NVnbN3Pk5V3Us9oBt3qKq7zx7XXnvjyZOnAFQVkBABAQAREasXAAgAgIAIoICACoAIiKigoEBE2NwHoKoiYqxlYiQUERVV1RA8IkL8FQRVgPir1f8KgKDVJ1D9PgAgqCqoisaPtboCqkcgmAVZowzxAASgtegIqqDVNVifEAHjt/FPVVU1TVPDZndne21jI8+LsiwAaTAc7juwn4kUoCwKCQGJGjXFG0FBEapfRUCIskr8BaAoggIiqMBcYjXVz0PUQlTu/E2jEag0glgds7JY/EqCpK3UWXfh3EevvfLyW6feWru3AQjD4bDVyh597LFnv/TsZDI5cPDggw89lHWz8XisKohUqY1QVQkAFBUAATTaJL6sTKKilYZBFUCRCIDw1Kl36gPES6k2AkA0+oJN56aNR6VKhb1eb/XGjRe/9aevvvrqxvaWtUnSahERIQKAYZOmiapa647cd9+v/N1f+fIv/x1RzfMZEVWuUvsJEQJg9DyEylEBQKLio25BK5kB8dSptxERkCptLyi5VnvjJ/OjRPFVFRF73d4rP3jpD//gf16/eculLWMNE4soYuUpolqWpTUmTdLZbDabTX/xuWd/56u/e+jIkb2dHTamCYbolowkqvEMlSUg6j+aRhuRVAHfeed0lAPmf4iEsPBhcwCtX1O8mTBrZd/64+e/+affDIDGWmZmYkIiotKXRVGEEIjIGC5LnyRpmiSAsLm+cWD/ytf+83/53Oef3tvdIea5duMhosq1+r86gypojMXGpYEar69NWYVnJSjRPOAQCRABCSkepJ11vvE/vv7888+zTRKXOOuIKIQQJAACEREREwUJTIyIIYS8KLz3y8vLG1vb/+53v/r2yTd7/YGIEDZZsEpICEiITFQHQhWhVcjXsUCwkF1gwXeqeMZG4/NzAYKodHu9P//Wn7z44otZr0/MSDSdTieTqQ8BAGbT2XQ6zYu88IU1xjCJiNY5Joh0Ot1ZWf7H3/v3F8+fa3c6QUQXMjgRVREOuPD6kxkFABEIa3VGl639G6LUTSLF6BaEiCAi3W7vjddf++Pnn293+8ysKqPxSFScc60kscaxMfFzULDMxpggwXsvIgAQQgjBZ61sa3f3v/6nr4339qy1ldwLfguEjSXnHjHPJwwABCqfSJ1EUOs+BkPjY1WsA1pr97a3/+gbf1gqsDEiMplOrbVJkiCoiKiKSPDeE5K1ttVKiZCImBkAirKYzaazPPfedzqdD86efeH5P8rabRFpCtli7NVRGd2g9pQ61RLUBoq+EZ1+Hs8aFdBYAwC03e5877vf+ejCxVYrE5FZPjPGWmO996owy/PN7c3RaK/0ZZAQ5d4djZ1xKsrGOJcgUVHkeZGLD91+/7vf/vbpU6e63Z7EiguwoMK5TwNiLD/RDlTLXrkaMsXKTVWYwkLRwiapuiS9df3ad7/z7bSVAYCIqIA1xgcPikQkKnXOUkJyhq1hkVAGb60lxKIoQvDMHEQKXxJS7v03X/jfoSw56q6q8qBV3quSfyMIIVXmQCStv9Og2Kh97jZz/4l4IU2Sv/z+/7l1+46xVlWDCDP54EHBOUtIiXWGmZk67WzY7RxYXiYAZwwhGmYCVAkiIqJEFETyIs+y7O1Tp376k9ezTltUq2obTzE3yaJTNVJDZYN4Mq0vrESmyj6184F1bn3t7ss/fNkmifclIoiEIEFFjbVMsbCqIWo5106TwyvLy72uYzZIibUxlEvvtRaBCINIEFHE//u9v/BFyXWY4jwEtHm7UFmBEAnJxAhRUKyqQFOLK9EbK4hoK229/vKPbty8YdNWCAEQVUREkiRhoqIoGHTYSpb3DTpp2s5a+4b9zLn1trvOsLYzKlSlhqwV0kIkwrws0iR99/Tps++feeJzT02nk8VcpAqEICKNvzShraAmQlhsAInGWkWV5YgiwlIEYiqK/K//6q+CqtUIqCCIGGZCKmeztsXHjx58+PD+pUHPGDPo9VvtTEW3t3cfPLh8/uqNa/e2N0a+MKwaRBTiw5E0aJAwLorXX/vxk099fp5BGuwcJVFVXUSWqqomQhr9uTIGTcFWAFREAHUuuX3z5rlz59hYUVHQEAIiEnPwvp/Qs5964MQDR5eHg1YrI6YkbRvjBKDfH84mu/12snLzzrW7m+dW721LKEFEFYlUlZlL75nonVOn1u7e7Q+HwZdV/tC518SmIYZifEuIBgG0wc11jq1tMge1AMhEV69c3tjaNMbEnC0SIuB0qCeOHnzkyKGV5aVWq2WstTZ1SUrIyISglsUwtLPs8P6VTpa+eeHaqCgLH1SVCGPTo4Srq6sXz5//4i8+530RnV5BUVGh6mSI5ompitMYtnURwAWsVvVeTS4KIVy+fGk8mTBz7LxCCISkIvu76X0rwyyLojtjnXEJs8GI6xCNNS5Jh8vDY0cPffHJTz174uHEGGZSEZVKqUF1dzw6++H7KhpRfRWEBJ/oELHydawvIKxxf/SwSmiqTFg1k4iz6fTi+fOhxgKqolWXqfv7nV4nM9YgERlmZjYMdckhY5iNtcYa45zt97tfeuKxv/HYcQtVSQoipS9VVEQvnD+fz2aLgIdqmFMJVIdfZYGYj3CeYEEX0lasCNEW21tbN2/dQqQQQnwQAoqqI1zqtNtZZpxlNkyG2CDUEIuY2LhWL+vta3WWjM3SJO122l868cjjxw5W+VI1RfTeA9GVy5c2N9aZuXbqWq1I1b/oQRRzPxhVqHsviJc0d1anB1RQZnNndfXOnap+Vb0sKCpaQ1nWSVvdVtJNXMrECKQioOK9IqAHGE2LO+tbO7s74gsAGQx7vV7nmV944MbW7rX1rWFi/9HnH3/pwyu3xsX6+sbqrVuHjx7zPvIA2rTOcwiqWuV3AINz2LRYeRc+rCqi3l69NZ6Mic2cSlAFUK9wfX177LXfzg4u9Y8cWFka9K21MYIm48na2vr65raxvDzoZ61uKepV2cB9B5b3DfujyezRgyuWzJFOdnNSTGfT69eufuG551SViHQBOUekBKpI2OANM+/cYU5PNCxDE0yqsH5vPc+LpGW07veiIZjo0FLvwSMHDGGRz26urgbxK8vL1rpQlpPJCKDc37eF0Pr2jtlYP7Dcz7IMmEy71W+lHes+dXjfcif1AKAgohcvXGiaxGiEpp/Rxb4XAACMNvB0sfFpwA8AanXrndVbdazPrxNVRoV8euXqjUB8cNg9utQrxnt7iR0MlwEEQuEknL219Wc/ecck6bOPPtT+6NJzX3xyeGDZqyy3k1uWL928O3zw8PW9KSEC09UrV6bjCdu6V67dZm6LmnxQVdOQC03NUNDY8jbFkIh8KDc3NhRRATR2TxXqA1V48+zl4498+v1rN/Z2d37jb3/poZVse2tr5eB9gIqI21u73Xb/2c+cGLjk6SP7RFeWlpeYsATopO6BlWGez967ubbn1TCimrV7a1tbmwcOHSrLslGo1ghC55ENiGjid5XEqApKgHXrjIBAAEQ0Hc22treiqURj8q7eDNqtZdd5OKPHnn5cJRxdGrrMTvNpmZcpkUvS/ceOt+6u//3HH04TRpR2f78h8t5LkIRwX8eNWN+6sWYMYwAEGI1Ga3fvHj56tCyKWuYmQ9bVVrUO4oVWuqbGKtFrWA7MPNrd3drcZMNE5EOoH4oC2nH8+IP3Zc7tX+q0krZtpZTacr0o89wlxhnqDVcGw2Upc9bgmCyolKUKTmeFteaRYwdeeffi9qxI0yQaNviws7lpjNEFZ9dPJqKKU2mCWKEhURY4IEAiUhVj7ebG+u7OrmEz5yVr2OGQjgz6vX7PZFnS6rgkmUzGRAyqhMxkSEOv00Hf0jwnCVjmhYACzkp/ZNi9szM9c3s9dpvOWlDw08nu9vZCa1klFYToJhULGxOSaSp0LOmf7Pmr0meMubu6OstzkyYRSVVFHlRFCdERdY1LTGqsU+S9spwWJamihrwsYDZJyBplMgkELyEAegGdFv6ln54+d3czR5MYkiDOWUFAwLIsoWK1omc3rYoAVOyoVqwENdn+E5RLdL4IKlRl/e5dUnW1BbDWjgJMS18qErJja9kZwz6IlMJs2CQkkI/z2XQcpFRUNAxJqi5R4vWdvR+e/XivFEYARB+8AhiKxZyaJrhpUKGGorpA5JoGHM0x9M9RQwDBh3w0zqwjpFwC1q1DzEZr48leEdRYYSJCBSi9GIMMYIxFFULwioV6BUKAwFAYCkq37m21EpdYE3NGkCDBWyJHnLXb0dILvMRiN9Y0lxhzrS4mKdQ5XI0FxXuftVrtJJmGwIDlvOEAIrq7vXdja/vQwQMkmogPQVR0Z2t08fz5QSfbG49X9u3vL6chFGU+BsCAmpelBH9p9S6zUVXVilBRCaySJMlgMFj05aoBqB1kAeSDgUXqoi4Sdc+sFbul2u31HNHMe4tYRJiOCArMOCn18p31+w8dUMa0NGxM1m7tO3gwD2VuzJHHHm61MrA82wvT0V6SGCS2zBdurl28dbeTpZE+imMCRnKqw8Gw1+9HenhxlhFdp2nuI64wTbiqaEPG18iiblyZ+v1Bx9jRLHfMUwmMpERe1BCvLC1d39jZ2NntdFIFs357x7m0224tQZK5pLx9bxJCnpfbo9HwvqV2d7nIfQjh+2/8v5kPBwdLd++tpUkS+dMWYtsl+/cfyNqdqm+uYC+IQi30HDGogllEBs2Mh4hqFiD2Crjv8KFBt7e+NzJsd32ZEpdMAkJEhw8e/NmZM2+cvbh/2O20h51uduHMJbe+u2Q5S1LHJHkhvc6xZz+T9tuzWa4iJ8+cf/P9C1m3PRqN4hRBVVrWdsj0ev3jDz/UGw68D81Eq+rLm3wavwBFRFMhaQUgQK3CueEwYuMjIvvuO3Lo6JEbt245YkuUAY0BAgMCXL3ysYbw9oWrvcT98jOPL+9bfviJR9c/vNKblV2XulYSOkny8JHWoBtCWZT5vbv3Tp89lxF3vY5DzkwIQIBdk1jmQ8eP3//AA61OR0UWEBziYiGr8iMggIlwPzq0gsbOJwYNIqoKAIr3/X0rj5048eHb7zBTCygjLkhLIBSdTSaG2QC+8t45RP3yM09knc6+Jx4Kk3wGJInrLA/b3TT4PAR/e/XO2sa6L8sHXAKIU6zizCKzSP/Agcc/99kjx+831gVfVqPEKAfOe8bYCEa3mU9HGh6CGt3HkUAcPTE/9vTTy9/57iyEnrEtopxg7EtR6Vg3yWdEDKxvXbyaWH76xGOH9q8MVvanSctax6ghTIPApUvXdsa742nptoquc3eCBwLLhgDaabp/Zf8zv/RLn378ieG+lag4rQJAG+epGjgQ0AqQGliYbURDiSp9oiIDEfk8f+DJz5x46qn33zzZcc6IdBA3oRRVAO2RKYPPjB2FcPXeBn14/sR4+sgxTPqgwSvh9vbmh5cu55KHWbh6+moa0BNMRawxyCw+4HT25IlP/+qv/Zo1Js1aEkLN8VQpcc791KU2dlqmhnUoIkjERM3R60wKiCgiSZY98/d+9cbZs3mRF5NJiw2FgADqAxNZMKyQKU5G+d6gfOujC5durB4cDFNnR5PJ5nh3MMj81uz6RzcZCBlnvnQKxKYsyk6QJYv3Tr3tf/3Xlx99xBcF1G5ccbw1RSqg9eiiCgKChVYSFSJjtUiMRUeMRnjkC1948stfxrwoAByAUwCEFKmvMDTGg2TGuHGxvTu2rXR1d/ftK5ffunjhxvZ6auzG+bVrH9wwxGwoD4EBiU1L8bjAcealJNm9s/bRj1/r7tsnTfguzCUX4VlkQ4iphtMNhm4Ajn5iNFk9gdAy57dvUwi59y1iBxCAhNAodIjAuiJIl8x4fVdXhocP7HeqiUBxb/fe5ZtlCOwMAMy8n4WQMA8J71MFpgDgALGdXfjrNy58/6X7nv1Cmc9UIvyUeTkjgmZu2SDrc+cuwEItoHrSVM+BUVSiP/VXll//X9/4zh98A5cG1zc3bZpOg98NnrwsqbaIHHI191VNOq2UOORFkZeFD2BIQOPUceR919hWDZy8BEbKknSikgF2Bf7mP/2NL/6rf+lns5gYtcooWOtWmz6xwUJQd5mxI6uULiEY5k6nzWyKvLh7c/XDN0/ugfJ01mXemU5nKi6ElIgQg+gMvAE2iIaoHE2LKrhQGUFUQafBi+qSdSmz1msPBMRIAmAQLJsc8dUXXki63Sf/yT/20xkyxYLQ+DPW0CgexzRZ/+c4YQTs9Xqz6fTkGydPnjz50UfnPr5y5bOqxpq10d6hTicvCw2yHUKPGAGZ0AfxIgooqkQEqggQeegAkktwZAbWMKAAKKKqxloe+2zHNM1za0wg+vjUqWd/85+NfFmWPqbBKrHGerAwMTKLyyEKQEgikqSpNebHr772Zy++ePr06UjYB4TjSytdY2dhtFeWLWMdBlGdiCwZm0uwcZSm1WBdAUA0qJQiBDhwSUIsqmXciAANqoRIQEFlUuQAwEQWrTXm/N7u6z/56eO/8NhgaRhCGI/HWFNsc4Y9Bu658xeiU8WQFZEsy7Y2N7/+37/+o5df8cFbG/GSTIrikVb7iSS7urO1K+Fw2srLkonW8llC3Ge7F8qEOEESUAIERC9BRBLitrVEGILUpLkAQFAlQGbyEiqunLltXUB6dbRTIB2///7PPfXUP/jKV5787JPjyagsSiKKKysIVBXpGMQxp0qQVqu1trb2b7/6b85fuJBlmQ+h9Hk8oZeQIv6t7lKez+7OJt0koVAtMNzLZxnbnrFbZV4EyYyxRAhgkdrGUOOWhJFIZyIVrRZW6nUBQ6ygLeJLvvjAFy3ryrL0pe/2el/5yj/8F7/5z/uD3t7eiJkbSh0A+bd+619Xq0uIxASqX/u9/3D63Xc7nU5R5EFCExWENPYlgh6yDhe8kIE6xoyDL0QGLlGAXEKHbc/aluF69QTi1kdcINAFbpmqdQaKEhWqZ4ppiUCAzJy2UgB4552333rzrROfPnHk6JEiL+pBcNwkqhckQpBOp/vDH/zgjTdPdjrtWT4VlaZXitImzJdm45u+yNhYJK4yLhjiQ2nWtRYBDiTpkTRrMyNA6YMPoenGcWELDBEMs2FGxYaTtUiXy3xX1QCqiqh4H0Sl2+1eunzpt3/7d95/70yn3VYJTYmieZkimk2nL/3lS4DgvYc5z950a0hEAPjeZG/VF0GCqiRkMmMNk4BaQlEZ+3IW/CT4PHgFIASpm3EAFNAYrIY4TmlVlREBwAHeLvOL5cwQNulfVEIIZVE457a2Nn//v/3+7t4uGwPVgAMp9plx0njzxo3z5y+wYR/KhseAhRcAaJk9wGZZ7pXlXgiT4HfLfK/MR2Ux8mUuIYAGUAAI87IJ0Xm8CiEyUpwAiWoQEVBRZYB1X/wsn0C9vFFvowVVEZDSF0mafHTu3Pf+4nuddkdE5iNgQBBV69ylS5e2drYRUEVgwXMWMQkiEdKStQ5pfTb7eDLaKYqtvNjzPiiEmvMIoKIQVL2KF1FEIDBE8YlB1ItE2GuQQHWnLN6ejXJCQwyVuar+vV5+grIs2fCPfvTy3t4eEUdj0nwnUfXMu2dERCsiXmvwqnHrqFo1BGWkNps289CaobHL1lmAkS8nwU+DbBf5xPvofAHUq6qCF4k+qKClSFARVQI0xKi6U+Si6ogr+IlYzVBVG/+N5AUzXbt27datW9Y5FUUAin5mjNnZ2nr/g/eNYRGJhQgXuCWNuJpQARLCDCioosLAudSYjjEHnVuydmBt17hpkNuz2U5ZFiKliAdVgFKkDMEHKSWoqiEyiEXwV6bjiYSBtSvGVq3IfD1LK4hZcT9KSLu7u5cvXXSuGvVSrJpJmly7dvXGjZvNBGk+al10INWg2iHjALyqJWobB4AEaJEYkBTaxhxOU0a4k8/uzmY7ZbFdFhv5bKuYTYMPKgRgiER1EsqdotgpC4sEACtsIu+gzfyqTlnNDiASheDPnTtH9eSlmhcZNh+8/8FkMiGmevQoCAYQVJtFVUBERewyx5qeGZsaMy1yjpM1hVizGHHZOgTsGYMAllhUKdZaQK+6W+QI2GJOmZaNDRJKlT6bBFBUuRqsVpP2ig6qhxjM5uyHH83yGSGBgolTtLIs33n7HSQM4iPalno6Uq+lVgYhgD6xijjiduLiupshEtF6YRUQgBCvq+8JdACtiCMKAEXpR6EckNlnXNtag+hLyZgVIA/SJm4j7YAyVIQuE0cAolotsahA4tyVK1dWb60eOnSoKAsjqq1W69rVq2fe/8A5N51OEFBA4hbH4tQPEeNybRcJQTNnDVIRfMwkWgMGASVEh4TGbCJuqqoKhaCgAQBADjO3jTFEkbNxSIogoKwwYN4KpYIGFar6RhKptlsISUHYuPWN9evXrh67/1hezKpNmm++8CebW5smrnBWq9EQO0moV34jE5YgZUjMxIA+hLgEIDXWICLDVO1ZK1gixyax1jjrnHPW9o1rM0Od5pmQCRmQkRChi9Rwb00pCCGoaBxwR9BZFMX5c+eYSRXIWLO9tfWzd39mnfXeNy5TMQKxXlQLCiqgbeSkXjeWECrQ38xkFUCBAYpK3xUDVW/fqgWwNYGDAFyzfwQgCl1kjjREs3+pIvWytM5BIb135ky1DhdCGAyG9x87FnxQFam5gEUarJ7AkgJ2mC0SKAqoABBQzMdY5Y2YB3EiFV6Zb18AgkIL0VQAChgRVA0i11tYKQJHGrTm90UEmgVeBFX13mdZ6+Rbb7355slOp0NMnBfF9s62tS6uz1TlKt6G1fSp2aFYMpYURAKIMlSbmhTH/Qqk1RrADBTrbakmHyuAAyIFmusFCYmRoulaim6+XBzHxlJXpDorgTLzzs7uaz9+1Vn7/wFWutwgd1s2QQAAAABJRU5ErkJggg==">
+</head>
+<body>
+<div class="bg-atmos"></div>
+<div class="bg-grid"></div>
+
+<div class="app">
+  <!-- 顶部终端状态栏 -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 16.5V9l8-4 8 4v7.5"/><path d="M8 13v6"/><path d="M12 11v8"/><path d="M16 14v5"/>
+        </svg>
+      </div>
+      <div>
+        <h1>抖音<em>创作者作战室</em><span class="demo-badge">演示版</span></h1>
+        <div class="sub">
+          <img class="avatar sm" src="assets/img/advisor.svg" alt="数据参谋">
+          <span class="live">数据参谋在线</span>
+          <span class="sep"></span>
+          <span class="dot-live"></span>
+          <span>演示数据已载入</span>
+          <span id="syncMeta">载入中…</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar center">
+      <div class="filters">
+        <div class="seg" id="rangeSeg">
+          <button data-range="all">全部</button>
+          <button data-range="7">近 7 天</button>
+          <button data-range="30">近 30 天</button>
+          <button data-range="90" class="on">近 90 天</button>
+        </div>
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+          <input id="q" type="text" placeholder="关键词…" autocomplete="off">
+        </div>
+        <div class="selectwrap">
+          <select id="catSel" title="按自动聚类题材筛选"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn primary" id="syncBtn" title="重新载入演示数据快照（不连接任何后台）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14.6-4M4 13a8 8 0 0 0 14.6 4"/><path d="M20 5v6h-6"/><path d="M4 19v-6h6"/></svg>
+        <span class="lbl">同步数据</span>
+      </button>
+      <button class="btn import" id="csvBtn" title="导入本地 CSV 补录（历史作品）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <span class="lbl">CSV 补录</span>
+      </button>
+      <div class="switch" id="pureSwitch" title="录屏纯净模式">
+        <span class="track"><span class="knob"></span></span>
+        <span class="lbl">纯净模式</span>
+      </div>
+      <button class="btn" id="briefBtn" title="一键生成复盘简报（当日/当周）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9.5 12h7M9.5 15.5h5"/></svg>
+        <span class="lbl">复盘简报</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主体 -->
+  <main class="main">
+    <!-- 左：KPI 仪表列 -->
+    <section class="kpis" id="kpiCol"></section>
+
+    <!-- 中：3D 舞台 -->
+    <section class="stage-wrap panel">
+      <canvas id="stage"></canvas>
+      <div class="funnel2d" id="funnel2d"></div>
+      <div class="scatter2d" id="scatter2d"></div>
+      <div class="stage-veil"></div>
+      <div class="stage-ui">
+        <div class="stage-top">
+          <div class="view-tabs" id="viewTabs">
+            <button data-view="A" class="on" title="作品能量柱矩阵"><span class="k">A</span><span class="tl long">作品能量柱矩阵</span><span class="tl short">柱阵</span></button>
+            <button data-view="B" title="流量转化漏斗"><span class="k">B</span><span class="tl long">流量转化漏斗</span><span class="tl short">漏斗</span></button>
+            <button data-view="C" title="爆款象限分布"><span class="k">C</span><span class="tl long">爆款象限分布</span><span class="tl short">象限</span></button>
+          </div>
+          <div class="stage-metric" id="stageMetric"></div>
+        </div>
+        <div class="stage-title" id="stageTitle">VIEW A · 作品能量柱矩阵</div>
+        <div class="funnel-labels" id="funnelLabels"></div>
+        <div class="stage-legend" id="stageLegend"></div>
+        <div class="stage-hint">左键拖拽旋转 · 滚轮缩放 · 点击柱体聚焦 · 方向键微调<br>静止 8 秒后自动恢复慢速巡航<br><span class="demo-note">脱敏演示版 · 数据为合成示例，不含真实账号信息</span></div>
+        <div class="stage-compass" id="stageCompass"><i></i><span>方位</span><b>000°</b></div>
+        <div class="tip" id="tip"></div>
+      </div>
+    </section>
+
+    <!-- 右：智能诊断仓 -->
+    <aside class="side">
+      <div class="side-panel panel">
+        <div class="dj-head">
+          <img class="avatar lg" src="assets/img/advisor.svg" alt="数据参谋">
+          <div class="who"><b>数据参谋</b><small>你的短视频数据军师</small></div>
+          <span class="state">在线</span>
+        </div>
+        <div class="tabs" id="diagTabs">
+          <button data-tab="single" class="on">单条视频深度体检</button>
+          <button data-tab="strategy">账号策略与选题</button>
+        </div>
+        <div class="side-body" id="sideBody"></div>
+        <div class="side-cue" id="sideCue">↓ 下滑查看卡点与结论</div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 底部工作台 -->
+  <footer class="bottom">
+    <section class="gene panel">
+      <div class="p-head">
+        <span class="p-title">爆款基因对比</span>
+        <span class="p-tag" id="geneTag">时长区间 × 题材</span>
+      </div>
+      <div class="gene-body">
+        <div class="gene-switch" id="geneSwitch">
+          <button data-dim="dur" class="on">按时长区间</button>
+          <button data-dim="cat">按内容题材</button>
+        </div>
+        <div class="gene-chart" id="geneChart"></div>
+        <div class="gene-legend">
+          <span><i class="swatch" style="background:#3B82F6"></i>平均整体完播率</span>
+          <span><i class="swatch" style="background:#07C160"></i>每万播涨粉数</span>
+          <span id="geneNote"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="rank panel">
+      <div class="p-head">
+        <span class="p-title">全量作品明细榜单</span>
+        <input id="rankQ" type="text" placeholder="搜索作品标题…" autocomplete="off">
+        <button class="mini-btn icon" id="rankBig" title="放大榜单区，单屏看更多行" aria-label="放大榜单区">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+        </button>
+        <button class="mini-btn" id="rankDense" title="收窄标题列，露出时长与主页访问，单屏多看几行">紧凑视图</button>
+        <span class="p-tag" id="rankTag"></span>
+      </div>
+      <div class="rank-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="title" class="tt">作品 / 题材</th>
+              <th data-sort="t">发布时间</th>
+              <th data-sort="dur">时长</th>
+              <th data-sort="view" class="on">播放量 ▾</th>
+              <th data-sort="c2">2s 跳出</th>
+              <th data-sort="c5">5s 完播</th>
+              <th data-sort="comp">完播率</th>
+              <th data-sort="inter">互动率</th>
+              <th data-sort="sub">涨粉</th>
+              <th data-sort="home">主页访问</th>
+            </tr>
+          </thead>
+          <tbody id="rankBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </footer>
+</div>
+
+<!-- 复盘简报弹窗 -->
+<div class="modal" id="briefModal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <img class="avatar" src="assets/img/advisor.svg" alt="数据参谋">
+      <h3>数据参谋 · 周期复盘简报</h3>
+      <span class="meta" id="briefMeta"></span>
+      <button class="x" id="briefClose">✕</button>
+    </div>
+    <pre class="md" id="briefMd"></pre>
+    <div class="sheet-foot">
+      <span class="hint" id="briefHint">Markdown 格式，可直接粘贴至飞书文档</span>
+      <button class="btn" id="copyBtn">一键复制</button>
+      <button class="btn primary" id="downloadBtn">下载 .md</button>
+    </div>
+  </div>
+</div>
+
+<!-- CSV 补录弹窗 -->
+<div class="modal" id="csvModal">
+  <div class="sheet" style="width:min(760px,94vw)">
+    <div class="sheet-head">
+      <h3>导入本地 CSV 补录</h3>
+      <span class="meta">表头需含 title / date / view 等列，缺失列按 0 处理</span>
+      <button class="x" id="csvClose">✕</button>
+    </div>
+    <textarea class="md" id="csvMd" spellcheck="false" placeholder="在此粘贴 CSV 内容…"></textarea>
+    <div class="sheet-foot">
+      <span class="hint">示例：title,date,view,c2,c5,comp,avg,like,cmt,fav,shr,sub,home,dur</span>
+      <input type="file" id="csvFile" accept=".csv,text/csv" style="font-size:11px;color:#9DACC2;max-width:210px">
+      <button class="btn primary" id="csvDo">解析并入</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="vendor/three.min.js"></script>
+<script src="data/app-data.js"></script>
+<script src="assets/app-core.js"></script>
+<script src="assets/app-charts.js"></script>
+<script src="assets/app-stage.js"></script>
+<script src="assets/app-ui.js"></script>
+</body>
+</html>
