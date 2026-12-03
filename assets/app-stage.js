@@ -1284,6 +1284,9 @@
       const isLow = hasComp && v.comp < c25;
       const baseColor = isLow ? 0xE4EAF1 : isHigh ? 0x018B45 : isMid ? 0x8C9DB2 : 0xC2CEDD;
       const capColor = isLow ? 0xBE1B3E : isHigh ? 0x06A150 : 0xE7EDF4;
+      const tint = v.stageTint || null;
+      const bodyColor = tint ? tint.body : baseColor;
+      const topColor = tint ? tint.cap : capColor;
       const boom = v.view >= p90;
 
       const g = new THREE.Group();
@@ -1308,7 +1311,7 @@
       const podGeo = miniFacadeBox(W * 1.18, podH2, D * 1.18);
       podGeo.translate(0, podH2 / 2, 0);
       addVerticalShade(podGeo, podH2, 0.86, 1.03);
-      const pod = new THREE.Mesh(podGeo, towerMat(mixWhite(baseColor, 0.42), 'stone'));
+      const pod = new THREE.Mesh(podGeo, towerMat(mixWhite(bodyColor, 0.42), 'stone'));
       pod.position.y = BASE;
       pod.castShadow = true; pod.receiveShadow = true;
       pod.userData.id = v.id;
@@ -1318,7 +1321,7 @@
       const shaftGeo = miniFacadeBox(W, shaftH, D);
       shaftGeo.translate(0, shaftH / 2, 0);
       addVerticalShade(shaftGeo, shaftH, 0.82, 1.12);
-      const body = new THREE.Mesh(shaftGeo, towerMat(baseColor, 'glass'));
+      const body = new THREE.Mesh(shaftGeo, towerMat(bodyColor, 'glass'));
       body.position.y = BASE + podH2;
       body.castShadow = true;
       body.userData.id = v.id;
@@ -1328,7 +1331,7 @@
         const upGeo = miniFacadeBox(W * 0.72, hSet, D * 0.72);
         upGeo.translate(0, hSet / 2, 0);
         addVerticalShade(upGeo, hSet, 0.90, 1.18);
-        const up = new THREE.Mesh(upGeo, towerMat(baseColor, 'glass'));
+        const up = new THREE.Mesh(upGeo, towerMat(bodyColor, 'glass'));
         up.position.y = BASE + podH2 + shaftH;
         up.castShadow = true;
         up.userData.id = v.id;
@@ -1344,7 +1347,7 @@
 
       /* 屋面 + 数据顶帽（保留原色彩语义） */
       const capW = hSet > 0 ? W * 0.70 : W * 0.99;
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(capW, capH, hSet > 0 ? D * 0.70 : D * 0.99), capMat(capColor));
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(capW, capH, hSet > 0 ? D * 0.70 : D * 0.99), capMat(topColor));
       cap.position.y = BASE + h - capH / 2;
       cap.castShadow = true;
       g.add(cap);

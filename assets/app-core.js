@@ -544,14 +544,14 @@
       { key: 'c5', label: '5 秒完播', value: isNum(v.c5) ? v.c5 : null, lower: false },
       { key: 'comp', label: '完播', value: isNum(v.comp) ? v.comp : null, lower: false },
       { key: 'inter', label: '互动率', value: isNum(v.view) && v.view > 0 ? (Number(v.like || 0) + Number(v.cmt || 0) + Number(v.fav || 0) + Number(v.shr || 0)) / Number(v.view) : null, lower: false },
-      { key: 'sub10k', label: '涨粉率', value: isNum(v.view) && v.view > 0 ? (Number(v.sub || 0) / Number(v.view)) * 10000 : null, lower: false }
+      { key: 'subRate', label: '涨粉率', value: isNum(v.view) && v.view > 0 ? Number(v.sub || 0) / Number(v.view) : null, lower: false }
     ];
     const sample = ref.length;
     dims.forEach((d) => {
       let arr;
       if (d.key === 'stay') arr = ref.map((x) => (isNum(x.c2) ? 1 - Number(x.c2) : null));
       else if (d.key === 'inter') arr = ref.map((x) => (Number(x.view) > 0 ? (Number(x.like || 0) + Number(x.cmt || 0) + Number(x.fav || 0) + Number(x.shr || 0)) / Number(x.view) : null));
-      else if (d.key === 'sub10k') arr = ref.map((x) => (Number(x.view) > 0 ? (Number(x.sub || 0) / Number(x.view)) * 10000 : null));
+      else if (d.key === 'subRate') arr = ref.map((x) => (Number(x.view) > 0 ? Number(x.sub || 0) / Number(x.view) : null));
       else arr = ref.map((x) => (isNum(x[d.key]) ? Number(x[d.key]) : null));
       arr = arr.filter(isNum);
       d.sample = arr.length;
@@ -559,7 +559,7 @@
       if (d.key === 'stay') d.rawMedian = median(ref.map((x) => x.c2).filter(isNum));
       d.pct = d.sample >= 10 ? rankPct(d.value, arr, d.lower) : null;
       d.status = d.pct == null ? 'na' : d.pct >= 60 ? 'good' : d.pct >= 40 ? 'warn' : 'bad';
-      d.unit = d.key === 'sub10k' ? '人/万播' : '%';
+      d.unit = '%';
     });
     const worst = dims.filter((d) => d.status === 'bad')[0] || dims.filter((d) => d.status === 'warn')[0] || dims.filter((d) => d.status === 'good')[0];
     return { post: v, work, point, dims, sample, conclusion: checkConclusion(worst, v), test: checkTest(worst) };
@@ -568,12 +568,12 @@
     if (!d || d.pct == null) {
       return '该平台或该时点的有效样本不足 10 条，按规则不做分位判断，也不编造原因。';
     }
-    const valTxt = d.key === 'sub10k' ? d.value.toFixed(1) + ' 人/万播' : fmtPct(d.value);
+    const valTxt = d.key === 'subRate' ? fmtPct(d.value, 2) : fmtPct(d.value);
     if (d.key === 'stay') {
       const diff = (Number(d.value) - (1 - Number(d.rawMedian || 0))) * 100;
       return `${d.label} ${fmtPct(d.value)}，比近 30 条同平台同类型中位数${diff >= 0 ? '高' : '低'} ${Math.abs(diff).toFixed(1)} 个百分点，处于 ${d.pct} 分位。`;
     }
-    return `${d.label} ${valTxt}，近 30 条同平台同类型中位数 ${d.key === 'sub10k' ? d.median.toFixed(1) + ' 人/万播' : fmtPct(d.median)}，处于 ${d.pct} 分位。`;
+    return `${d.label} ${valTxt}，近 30 条同平台同类型中位数 ${fmtPct(d.median, d.key === 'subRate' ? 2 : 1)}，处于 ${d.pct} 分位。`;
   }
   function checkTest(d) {
     if (!d) return '下次只改一个变量：先把开头第一句改成结论句，其他不动。';
@@ -582,7 +582,7 @@
       c5: '下次只改前 5 秒节奏：删掉铺垫句，让信息点提前出现，其他不动。',
       comp: '下次只改中段结构：把最长的一段拆成两段，其他不动。',
       inter: '下次只改结尾：加一个可站队的问题，其他不动。',
-      sub10k: '下次只改关注钩子：结尾加一句明确的关注理由，其他不动。'
+      subRate: '下次只改关注钩子：结尾加一句明确的关注理由，其他不动。'
     };
     return map[d.key] || map.stay;
   }

@@ -34,13 +34,21 @@
       </div>
     </div>
 
+    <div class="navwrap">
+      <div class="seg navseg" id="navSeg">
+        <button data-mode="overview" class="on">总览</button>
+        <button data-mode="calendar">发布日历</button>
+      </div>
+      <button class="conflict-badge" id="conflictBadge" title="查看同步发布冲突">同步冲突 <b>0</b></button>
+    </div>
+
     <div class="toolbar center">
       <div class="filters">
         <div class="seg" id="rangeSeg">
-          <button data-range="all">全部</button>
+          <button data-range="all" class="on">全部</button>
           <button data-range="7">近 7 天</button>
           <button data-range="30">近 30 天</button>
-          <button data-range="90" class="on">近 90 天</button>
+          <button data-range="90">近 90 天</button>
         </div>
         <div class="search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
@@ -92,12 +100,54 @@
           </div>
           <div class="stage-metric" id="stageMetric"></div>
         </div>
+        <div class="stage-tools" id="stageTools">
+          <div class="seg tiny" id="dimSeg">
+            <button data-dim="work" class="on">按作品</button>
+            <button data-dim="platform">按平台</button>
+          </div>
+          <div class="seg tiny" id="pointSeg">
+            <button data-point="latest" class="on">最新</button>
+            <button data-point="T24h">T24h</button>
+            <button data-point="T72h">T72h</button>
+            <button data-point="T7d">T7d</button>
+          </div>
+        </div>
         <div class="stage-title" id="stageTitle">VIEW A · 作品能量柱矩阵</div>
+        <div class="stage-info" id="stageInfo">
+          <div id="selTitle">—</div>
+          <div id="selMeta" class="meta">点一栋楼看作品详情</div>
+          <div class="stage-tip">按作品一栋楼一个作品，按平台一栋楼一条记录；播放按平台并列，不做跨平台求和。</div>
+        </div>
         <div class="funnel-labels" id="funnelLabels"></div>
         <div class="stage-legend" id="stageLegend"></div>
         <div class="stage-hint">左键拖拽旋转 · 滚轮缩放 · 点击柱体聚焦 · 方向键微调<br>静止 8 秒后自动恢复慢速巡航<br><span class="demo-note">脱敏演示版 · 数据为合成示例，不含真实账号信息</span></div>
         <div class="stage-compass" id="stageCompass"><i></i><span>方位</span><b>000°</b></div>
         <div class="tip" id="tip"></div>
+      </div>
+    </section>
+
+    <!-- 中：发布日历（总览时隐藏） -->
+    <section class="calendar-wrap panel" id="calendarWrap" hidden>
+      <div class="cal-head">
+        <div class="cal-title">
+          <b id="calMonth">2026 年 12 月</b>
+          <span id="calStats">作品 0 · 发布记录 0 · 冲突 0 · 断更 0 天</span>
+        </div>
+        <div class="cal-nav">
+          <button class="mini-btn" id="calPrev" title="上一个月">上月</button>
+          <button class="mini-btn" id="calToday" title="回到当前月">本月</button>
+          <button class="mini-btn" id="calNext" title="下一个月">下月</button>
+        </div>
+      </div>
+      <div class="cal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-legend">
+        <span><i class="dot" style="background:#111827"></i>抖音</span>
+        <span><i class="dot" style="background:#E11D48"></i>小红书</span>
+        <span><i class="dot" style="background:#07C160"></i>视频号</span>
+        <span><i class="dot" style="background:#2563EB"></i>B站</span>
+        <span><i class="dot" style="background:#D97706"></i>快手</span>
+        <span class="cal-tip">黄边＝24 小时内 2 平台 · 红边＝3 平台及以上 · 灰底＝连续两天没有发布</span>
       </div>
     </section>
 
@@ -144,6 +194,7 @@
       <div class="p-head">
         <span class="p-title">全量作品明细榜单</span>
         <input id="rankQ" type="text" placeholder="搜索作品标题…" autocomplete="off">
+        <button class="mini-btn" id="mergeCandBtn" title="查看待确认归并候选">待归并 <b id="mergeCandCount">0</b></button>
         <button class="mini-btn icon" id="rankBig" title="放大榜单区，单屏看更多行" aria-label="放大榜单区">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
         </button>
@@ -157,8 +208,8 @@
               <th data-sort="title" class="tt">作品 / 题材</th>
               <th data-sort="t">发布时间</th>
               <th data-sort="dur">时长</th>
-              <th data-sort="view" class="on">播放量 ▾</th>
-              <th data-sort="c2">2s 跳出</th>
+              <th data-sort="view" class="on">主平台播放 ▾</th>
+              <th data-sort="c2">2s 留住</th>
               <th data-sort="c5">5s 完播</th>
               <th data-sort="comp">完播率</th>
               <th data-sort="inter">互动率</th>
@@ -174,7 +225,7 @@
 </div>
 
 <!-- 复盘简报弹窗 -->
-<div class="modal" id="briefModal">
+<div class="modal" id="briefModal" hidden>
   <div class="sheet">
     <div class="sheet-head">
       <img class="avatar" src="assets/img/advisor.svg" alt="数据参谋">
@@ -192,11 +243,11 @@
 </div>
 
 <!-- CSV 补录弹窗 -->
-<div class="modal" id="csvModal">
+<div class="modal" id="csvModal" hidden>
   <div class="sheet" style="width:min(760px,94vw)">
     <div class="sheet-head">
       <h3>导入本地 CSV 补录</h3>
-      <span class="meta">表头需含 title / date / view 等列，缺失列按 0 处理</span>
+      <span class="meta">表头需含 title / date / view 等列，缺失列记为空值</span>
       <button class="x" id="csvClose">✕</button>
     </div>
     <textarea class="md" id="csvMd" spellcheck="false" placeholder="在此粘贴 CSV 内容…"></textarea>
@@ -204,6 +255,66 @@
       <span class="hint">示例：title,date,view,c2,c5,comp,avg,like,cmt,fav,shr,sub,home,dur</span>
       <input type="file" id="csvFile" accept=".csv,text/csv" style="font-size:11px;color:#9DACC2;max-width:210px">
       <button class="btn primary" id="csvDo">解析并入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 作品归并 / 审计弹窗 -->
+<div class="modal" id="mergeModal" hidden>
+  <div class="sheet" style="width:min(920px,96vw)">
+    <div class="sheet-head">
+      <h3>作品归并与审计</h3>
+      <span class="meta" id="mergeMeta">相似度 0.85 及以上自动归并，0.60 到 0.85 进入待确认</span>
+      <button class="x" id="mergeClose">✕</button>
+    </div>
+    <div class="merge-body" id="mergeBody"></div>
+    <div class="audit-box">
+      <div class="audit-head">
+        <b>审计记录</b>
+        <span>合并与拆分都写时间、操作、从哪条到哪条，存在 localStorage</span>
+        <button class="mini-btn" id="auditReset">重置演示数据</button>
+      </div>
+      <div class="audit-list" id="auditList"></div>
+    </div>
+    <div class="sheet-foot">
+      <span class="hint">演示版只改本地内存与 localStorage，不发布、不排期、不接任何平台接口。</span>
+      <button class="btn" id="mergeClose2">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 拆出发布记录弹窗 -->
+<div class="modal" id="splitModal" hidden>
+  <div class="sheet" style="width:min(720px,94vw)">
+    <div class="sheet-head">
+      <h3>拆出发布记录</h3>
+      <span class="meta" id="splitMeta">拆出的记录会成为独立作品</span>
+      <button class="x" id="splitClose">✕</button>
+    </div>
+    <div class="merge-body" id="splitBody"></div>
+    <div class="sheet-foot">
+      <span class="hint">拆分只改本地演示数据，并写入审计记录。</span>
+      <button class="btn" id="splitClose2">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 补录快照弹窗 -->
+<div class="modal" id="snapModal" hidden>
+  <div class="sheet" style="width:min(760px,94vw)">
+    <div class="sheet-head">
+      <h3>补录平台快照</h3>
+      <span class="meta">只补当前作品的发布记录，不改历史</span>
+      <button class="x" id="snapClose">✕</button>
+    </div>
+    <div class="snap-form">
+      <label>发布记录<select id="snapPost"></select></label>
+      <label>时点<select id="snapPoint"><option value="T24h">T24h</option><option value="T72h">T72h</option><option value="T7d">T7d</option></select></label>
+      <div class="snap-fields" id="snapFields"></div>
+    </div>
+    <div class="sheet-foot">
+      <span class="hint">比率填百分数，例如 2 秒跳出 38 表示 0.38；留空表示该平台没有这个指标。</span>
+      <button class="btn primary" id="snapSave">写入快照</button>
     </div>
   </div>
 </div>
