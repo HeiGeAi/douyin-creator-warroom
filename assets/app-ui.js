@@ -88,8 +88,8 @@
     kpiCol.innerHTML = `
       <div class="panel kpi platform-kpi" id="kpiPlatform">
         <div class="kpi-top">
-          <span class="kpi-label">播放（按平台）</span>
-          <span class="pill">不求和</span>
+          <span class="kpi-label">播放</span>
+          <span class="pill">按平台</span>
         </div>
         <div class="plat-rows" id="platRows"></div>
         <div class="kpi-foot">
@@ -213,7 +213,10 @@
   }
 
   function stageMainList() {
-    return T.currentWorks().map((w) => (w.main ? T.postAt(w.main, S.point) : null)).filter((v) => v && v.hasStat);
+    return T.currentWorks().map((w) => {
+      const p = (w.posts || []).find((x) => x.platform === "douyin" && x.status !== "deleted");
+      return p ? T.postAt(p, S.point) : null;
+    }).filter((v) => v && v.hasStat);
   }
 
   function stageMetric() {
@@ -228,7 +231,7 @@
     }
     if (S.view === "B") {
       const a = T.agg(list);
-      return `<b>${T.fmtNum(a.views)}</b> 播放<span class="sm2">5 秒 ${T.fmtPct(a.c5)} · 完播 ${T.fmtPct(a.comp)} · 互动 ${T.fmtPct(a.inter)}</span>`;
+      return `<b>${T.fmtNum(a.views)}</b> 抖音播放<span class="sm2">仅抖音单平台 · 5 秒 ${T.fmtPct(a.c5)} · 完播 ${T.fmtPct(a.comp)} · 互动 ${T.fmtPct(a.inter)}</span>`;
     }
     const hi = list.slice().sort((a, b) => (b.comp || 0) - (a.comp || 0))[0];
     const lo = list.slice().sort((a, b) => (a.comp || 0) - (b.comp || 0))[0];
@@ -423,7 +426,7 @@
   function ringSVG(ring) {
     const size = 158, cx = 79, cy = 79, r = 53, sw = 15;
     const missingN = ring.segs.filter((s) => s.missing || !s.value).length;
-    const gapSpan = missingN ? 14 : 0;
+    const gapSpan = missingN ? 18 : 0;
     const total = ring.segs.reduce((s, x) => s + (x.missing ? 0 : (x.value || 0)), 0) || 1;
     const free = 360 - gapSpan * missingN;
     let a0 = -90;
@@ -511,7 +514,7 @@
 
       <div class="sec-title"><span>平台对比</span><span class="sec-hint">比率口径不可直接比较，已标灰</span></div>
       <div class="cmp-table">
-        <div class="cmp-head"><span>平台</span><span>2 秒<br>留存</span><span>5 秒<br>完播</span><span>完播</span><span>互动</span><span>涨粉<br>万播</span></div>
+        <div class="cmp-head"><span>平台</span><span>2 秒<br>留存</span><span>5 秒<br>完播</span><span>完播</span><span>互动</span><span>涨粉率</span></div>
         ${posts.map((p) => {
           const x = T.postAt(p, S.point) || {};
           return `<div class="cmp-row">
@@ -520,7 +523,7 @@
             <span>${rateCell(x.c5, "5 秒完播")}</span>
             <span>${rateCell(x.comp, "完播")}</span>
             <span>${rateCell(x.inter, "互动")}</span>
-            <span>${T.isNum(x.sub10k) ? `<span class="metric-na" title="口径不同，不可直接比较">${T.fmtNum(x.sub10k)}</span>` : `<span class="metric-na">—</span>`}</span>
+            <span>${T.isNum(x.view) && x.view > 0 && T.isNum(x.sub) ? `<span class="metric-na" title="口径不同，不可直接比较">${T.fmtPct(x.sub / x.view)}</span>` : `<span class="metric-na">—</span>`}</span>
           </div>`;
         }).join("")}
       </div>
@@ -683,12 +686,13 @@
       <div class="side-cue">${works.length} 个作品 · ${posts.length} 条发布记录${conflicts.length ? " · " + conflicts.length + " 组冲突" : ""}</div>
       ${conflicts.map((c) => `<div class="conflict-mini ${c.level}"><b>${c.level === "red" ? "多平台同步" : "同步发布"}</b><p>${esc(c.text)}</p></div>`).join("")}
       <div class="day-list">
-        ${works.map((w) => {
-          const ps = posts.filter((p) => p.work_id === w.work_id);
-          return `<div class="day-item" data-work="${w.work_id}">
-            <div class="day-cover">${esc(w.work_id.slice(-2))}</div>
-            <div class="day-main"><b>${esc(T.shorten(w.title, 22))}</b><span>${ps.map((p) => dot(p.platform)).join("")} ${ps.map((p) => T.fmtDateTime(p.t).split(" ")[1]).join(" / ")}</span></div>
-            <em>${T.fmtNum(Math.max.apply(null, ps.map((p) => p.view || 0)))}</em>
+        ${posts.map((p) => {
+          const w = T.workById(p.work_id) || {};
+          const x = T.postAt(p, "latest") || {};
+          return `<div class="day-item" data-work="${p.work_id}" data-post="${p.post_id}">
+            <div class="day-cover">${esc((w.work_id || "??").slice(-2))}</div>
+            <div class="day-main"><b>${esc(T.shorten(w.title || "（演示）未命名作品", 22))}</b><span>${chip(p.platform)} ${T.fmtDateTime(p.t).split(" ")[1]} · ${p.status === "deleted" ? "已删除" : (p.is_original ? "原创" : "转载")}</span></div>
+            <em>${T.fmtNum(x.view)}</em>
           </div>`;
         }).join("") || `<div class="empty-mini">这一天没有发布记录</div>`}
       </div>
@@ -1031,10 +1035,12 @@
     const rows = parseCSV(text);
     if (!rows.length) { toast("没有解析到有效行", "bad"); return; }
     const stamp = Date.now();
+    let wSeq = Math.max(0, ...T.D.works.map((w) => parseInt(String(w.work_id).replace(/^W/, ""), 10) || 0)) + 1;
+    let pSeq = Math.max(0, ...T.D.videos.map((p) => parseInt(String(p.post_id || p.id).replace(/^P/, ""), 10) || 0)) + 1;
     rows.forEach((r, i) => {
       const t = relTime(r.date || r.t || r.shijian);
-      const workId = "W-CSV-" + (stamp + i);
-      const postId = "P-CSV-" + (stamp + i);
+      const workId = "W" + String(wSeq + i).padStart(4, "0");
+      const postId = "P" + String(pSeq + i).padStart(4, "0");
       const title = (r.title || r.biaoti || "演示补录作品 " + (i + 1)).slice(0, 80);
       const dur = normDur(r.dur || r.duration || r.shichang) || 0;
       const view = normNum(r.view || r.bofang || r.play);
@@ -1071,8 +1077,8 @@
     T.rebuild();
     S.range = "all";
     $$("#rangeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.range === "all"));
-    S.selWorkId = "W-CSV-" + stamp;
-    S.selPostId = "P-CSV-" + stamp;
+    S.selWorkId = "W" + String(wSeq).padStart(4, "0");
+    S.selPostId = "P" + String(pSeq).padStart(4, "0");
     S.sideMode = "work";
     initCatSelect();
     renderAll();

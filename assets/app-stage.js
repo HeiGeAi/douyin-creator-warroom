@@ -1265,6 +1265,40 @@
     const totalW = (cols - 1) * sp, totalD = (rows - 1) * sp;
 
     
+    /* 500 条以上：性能模式，用共享几何的简化塔体，保证视图切换不卡顿 */
+    if (n > 360) {
+      const unit = new THREE.BoxGeometry(1, 1, 1);
+      list.forEach((v, i) => {
+        const col = i % cols, row = Math.floor(i / cols);
+        const x = col * sp - totalW / 2;
+        const z = row * sp - totalD / 2;
+        const h = 0.3 + Math.pow(v.view / maxV, 0.55) * (hMax - 0.3);
+        const hasComp = v.comp != null && isFinite(v.comp);
+        const isLow = hasComp && v.comp < c25;
+        const isHigh = hasComp && v.comp >= c75;
+        const tint = v.stageTint || null;
+        const bodyColor = tint ? tint.body : (isLow ? 0xE4EAF1 : isHigh ? 0x018B45 : 0xC2CEDD);
+        const capColor = tint ? tint.cap : (isLow ? 0xBE1B3E : isHigh ? 0x06A150 : 0xE7EDF4);
+        const W = 0.44, D = 0.40, BASE = 0.115;
+        const g = new THREE.Group();
+        g.position.set(x, 0, z);
+        g.userData = { id: v.id, h: h, base: new THREE.Vector3(x, 0, z), lift: 0 };
+        const body = new THREE.Mesh(unit, towerMat(bodyColor, 'glass'));
+        body.scale.set(W, Math.max(0.14, h - 0.06), D);
+        body.position.y = BASE + (h - 0.06) / 2;
+        body.castShadow = true;
+        body.userData.id = v.id;
+        g.add(body); Stage.pickables.push(body);
+        const cap = new THREE.Mesh(unit, capMat(capColor));
+        cap.scale.set(W * 1.02, 0.026, D * 1.02);
+        cap.position.y = BASE + h - 0.013;
+        g.add(cap);
+        Stage.viewRoot.add(g);
+        Stage.cols.push({ id: v.id, g: g, h: h, x: x, z: z, body: body });
+      });
+      return;
+    }
+
     const needleGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.46, 6);
     const badgeGeo = new THREE.TorusGeometry(0.155, 0.009, 6, 40);
 

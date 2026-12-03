@@ -1,12 +1,12 @@
 # v1.5 P0 数据模型说明
 
-本版把原来的「一条视频一行」升级为「一个作品挂多条平台发布记录」，同时保留 `DY_DATA.videos` 作为发布记录层，减少对现有三视图、榜单与 CSV 补录的破坏。
+本版把原来的「一条视频一行」升级为「一个作品挂多条平台发布记录」，同时保留 `DY_DATA.videos` 作为发布记录层，减少对现有三视图、榜单与 CSV 补录的破坏。演示数据为 120 个作品、300 条发布记录、897 条快照，覆盖五个平台。
 
 ## 顶层结构
 
 ```json
 {
-  "meta": { "schemaVersion": "1.5.0-p0", "platforms": ["douyin", "xhs", "channels", "bilibili", "kuaishou"], "fetchedAt": 1797050400000 },
+  "meta": { "schemaVersion": "1.5.0-p0", "platforms": ["douyin", "xhs", "channels", "bilibili", "kuaishou"], "fetchedAt": 1797040800000 },
   "works": [],
   "videos": [],
   "snapshots": [],
@@ -55,7 +55,7 @@
 | captured_at | number | 采集时间，秒级时间戳 |
 | view / c2 / c5 / comp / avg / like / cmt / fav / shr / sub / home | number 或 null | 指标值 |
 
-默认展示最新快照。体检卡允许切 T24h、T72h、T7d。现有三视图默认读最新快照。
+默认展示最新快照。体检卡允许切 T24h、T72h、T7d。现有三视图默认读最新快照。兼容层保留旧字段语义：`c2` 为 2 秒跳出率，体检卡的「2 秒留住」按 `1 - c2` 计算；`c5` 为 5 秒完播率，`comp` 为完播率。
 
 ## metricDict
 

@@ -891,7 +891,8 @@ body.pure .side,body.pure .kpis{display:none}
 body.pure .stage-hint,body.pure .stage-legend,body.pure .stage-title,body.pure .quad-label,body.pure .funnel-labels,body.pure .axis-label{display:none}
 body.pure .toolbar .seg,body.pure .search,body.pure .selectwrap,body.pure .btn.import{display:none}
 body.pure .brand .sub{display:none}
-body.pure .stage-wrap{border-radius:0; border-color:transparent; box-shadow:none}
+body.pure .stage-wrap{grid-column:1; border-radius:0; border-color:transparent; box-shadow:none}
+body.pure .stage-ui{display:none}
 body.pure .stage-wrap::after,body.pure .stage-wrap::before{display:none}
 
 /* 筛选控件 */
@@ -1213,7 +1214,7 @@ textarea.md{width:100%; min-height:210px; border:0; outline:none; resize:none; d
 .sec-hint{font-size:9px; color:var(--ink-4); margin-left:auto; max-width:56%; text-align:right; line-height:1.3}
 .ring-wrap{display:flex; align-items:center; gap:10px; padding:3px 0 1px}
 .ring-wrap svg{flex:none; width:132px; height:132px}
-.ring-legend{display:grid; grid-template-columns:1fr 1fr; gap:3px 6px; flex:1; min-width:0}
+.ring-legend{display:grid; grid-template-columns:1fr; gap:2px; flex:1; min-width:0}
 .ring-legend .rl{display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:9px; color:var(--ink-3); min-width:0}
 .ring-legend .rl span{display:inline-flex; align-items:center; gap:3px; white-space:nowrap}
 .ring-legend .rl b{font:600 9px/1 var(--mono); color:var(--ink-2); white-space:nowrap}
@@ -1317,7 +1318,8 @@ textarea.md{width:100%; min-height:210px; border:0; outline:none; resize:none; d
 .day-item em{font:600 9px/1 var(--mono); color:var(--ink-2); font-style:normal}
 
 /* 榜单作品行 */
-.rank .rtitle-row{display:flex; align-items:center; gap:6px; min-width:0}
+.rank .rtitle-row{display:flex; align-items:center; gap:6px; min-width:0; overflow:hidden}
+.rank .rtitle-row>div{min-width:0; flex:1 1 auto}
 .rcover{width:25px; height:25px; border-radius:6px; flex:none; display:grid; place-items:center; background:linear-gradient(135deg,#EDF2F8,#DCE9E3); font:700 7.5px/1 var(--mono); color:#475569}
 .rtitle{font-size:11px; font-weight:600; color:var(--ink); line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .rmeta{font-size:8.5px; color:var(--ink-4); line-height:1.25; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
@@ -1434,4 +1436,8 @@ body.pure .calendar-wrap[hidden]{display:none!important}
   .ring-wrap svg{width:122px; height:122px}
   .ring-legend{grid-template-columns:1fr; gap:2px 0}
   .ring-legend .rl{font-size:8.5px}
+}
+
+@media (max-width:1400px){
+  .cmp-row .pchip .dot{display:none}
 }
