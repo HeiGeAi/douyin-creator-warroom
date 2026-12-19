@@ -247,10 +247,10 @@
   <div class="sheet" style="width:min(760px,94vw)">
     <div class="sheet-head">
       <h3>导入本地 CSV 补录</h3>
-      <span class="meta">表头需含 title / date / view 等列，缺失列记为空值</span>
+      <span class="meta">必填 title / date / view，缺失的可选指标记为空值</span>
       <button class="x" id="csvClose">✕</button>
     </div>
-    <textarea class="md" id="csvMd" spellcheck="false" placeholder="在此粘贴 CSV 内容…"></textarea>
+    <textarea class="md" id="csvMd" spellcheck="false" placeholder="必填 title、date、view。可选比率可填 0.31 或 31%，dur 填毫秒数或分:秒。&#10;示例&#10;title,date,view,c2,c5,comp,avg,like,cmt,fav,shr,sub,home,dur&#10;示例作品,2026-11-26,12000,0.5%,0.42,0.16,18.5,320,45,90,60,25,180,1:52&#10;可选 platform 列，默认 douyin。"></textarea>
     <div class="sheet-foot">
       <span class="hint">示例：title,date,view,c2,c5,comp,avg,like,cmt,fav,shr,sub,home,dur</span>
       <input type="file" id="csvFile" accept=".csv,text/csv" style="font-size:11px;color:#9DACC2;max-width:210px">
@@ -325,6 +325,7 @@
 <script src="assets/app-core.js"></script>
 <script src="assets/app-charts.js"></script>
 <script src="assets/app-stage.js"></script>
+<script src="assets/csv-import.js"></script>
 <script src="assets/app-ui.js"></script>
 </body>
 </html>

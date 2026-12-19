@@ -135,9 +135,11 @@ python3 -m http.server 8787 --bind 127.0.0.1
 title,date,view,c2,c5,comp,avg,like,cmt,fav,shr,sub,home,dur
 ```
 
-- `date` 支持 `2026-11-26` 或时间戳
-- 比率字段（`c2` / `c5` / `comp`）支持 `0.31` 或 `31%`
-- `dur` 支持毫秒数或 `1:52` 格式
+- `title`、`date`、`view` 必填。支持逗号、分号或制表符分隔。标题里含分隔符或换行时请用双引号包住，内部双引号写两次，例如 `"B,C 和 ""AI"""`。
+- `date` 支持 `2026-11-26`、日期时间和 10 位秒或 13 位毫秒时间戳。未写时区的日期按北京时间解析。
+- `c2`、`c5`、`comp` 支持 `0.31` 或 `31%`。`0.5%` 表示 `0.005`，无百分号时 0 到 1 是比例，大于 1 到 100 是百分数。
+- `dur` 的数字单位是毫秒，也支持 `分:秒` 和 `时:分:秒`。`1:52` 等于 `112000` 毫秒，`avg` 仍用秒。
+- 选文件后可以在文本框编辑全文。提交只读取当前文本，任何一行无效都会提示行号，整表不写入。
 - 旧 CSV 没有 `work_id`、`platform`、`post_id` 时，自动生成一个新作品，平台默认 `douyin`，发布记录编号递增；缺失指标记为空值，不写 0，不报错
 - 可选列 `platform` 取 `douyin`、`xhs`、`channels`、`bilibili`、`kuaishou`、`other`；同一作品多平台请合并到同一份 JSON 的 `works / videos / snapshots`，CSV 只做快速补录
 
@@ -147,6 +149,8 @@ title,date,view,c2,c5,comp,avg,like,cmt,fav,shr,sub,home,dur
 python3 tools/pack_public.py
 python3 tools/validate_repo.py
 ```
+
+解析回归可用 `node --test tests/csv-import.test.cjs`。本机已有 playwright-core 和 Chromium 时，设置 `CHROME_PATH` 后运行 `node --test tests/csv-browser.cjs`，会测试网页和离线单文件。
 
 ---
 
@@ -161,6 +165,7 @@ douyin-creator-warroom/
 │   ├── app-core.js                       # 作品层、发布记录、快照、口径字典、归并、体检与简报
 │   ├── app-charts.js                     # 纯 SVG 趋势折线、五维雷达与基因双柱图
 │   ├── app-stage.js                      # Three.js 三视图（按作品 / 按平台着色）
+│   ├── csv-import.js                     # CSV 解析、校验与文件读取
 │   ├── app-ui.js                         # 总览、作品详情、贡献环、日历、体检卡、归并、CSV 与简报
 │   ├── cover.png                         # 2000×1065 完整全景主示意图（视图 A）
 │   ├── img/advisor.svg                   # 抽象数据参谋标识

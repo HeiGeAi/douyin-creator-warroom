@@ -44,9 +44,8 @@
     if (!isNum(x)) return '—';
     return (Number(x) * 100).toFixed(d) + '%';
   }
-  function fmtDur(sec) {
-    sec = Math.max(0, Math.round(sec || 0));
-    if (sec > 3600) sec = Math.round(sec / 1000);
+  function fmtDur(ms) {
+    const sec = Math.max(0, Math.round((ms || 0) / 1000));
     const m = Math.floor(sec / 60), s = sec % 60;
     return m + ':' + String(s).padStart(2, '0');
   }

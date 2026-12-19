@@ -983,91 +983,25 @@
   /* CSV 补录（自动建作品，旧表头兼容）                                  */
   /* ------------------------------------------------------------------ */
 
-  function parseCSV(text) {
-    const lines = text.replace(/\r/g, "").split("\n").filter((l) => l.trim());
-    if (!lines.length) return [];
-    const head = lines.shift().split(",").map((s) => s.trim());
-    return lines.map((line) => {
-      const parts = line.split(",").map((s) => s.trim());
-      const row = {};
-      head.forEach((h, i) => { row[h] = parts[i] == null ? "" : parts[i]; });
-      return row;
-    });
-  }
-
-  function normRate(raw) {
-    if (raw == null || String(raw).trim() === "") return null;
-    const v = parseFloat(raw);
-    if (!isFinite(v)) return null;
-    return v > 1 ? v / 100 : v;
-  }
-
-  function normNum(raw) {
-    if (raw == null || String(raw).trim() === "") return null;
-    const v = parseFloat(raw);
-    return isFinite(v) ? v : null;
-  }
-
-  function normDur(raw) {
-    if (raw == null || String(raw).trim() === "") return null;
-    const txt = String(raw).trim();
-    if (txt.indexOf(":") >= 0) {
-      const parts = txt.split(":").map((x) => parseFloat(x));
-      if (parts.length === 2 && parts.every(isFinite)) return Math.round((parts[0] * 60 + parts[1]) * 1000);
-      if (parts.length === 3 && parts.every(isFinite)) return Math.round((parts[0] * 3600 + parts[1] * 60 + parts[2]) * 1000);
-    }
-    const v = parseFloat(txt);
-    return isFinite(v) ? Math.round(v) : null;
-  }
-
-  function relTime(s) {
-    if (!s) return T.NOW - 3600;
-    const str = String(s).trim();
-    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
-      const d = new Date(str.replace(/\s+/, "T") + "+08:00");
-      return isNaN(d.getTime()) ? T.NOW - 3600 : Math.floor(d.getTime() / 1000);
-    }
-    const d2 = new Date(str);
-    return isNaN(d2.getTime()) ? T.NOW - 3600 : Math.floor(d2.getTime() / 1000);
-  }
-
-  function applyCSV(text) {
-    const rows = parseCSV(text);
-    if (!rows.length) { toast("没有解析到有效行", "bad"); return; }
+  function applyCSV(rows) {
     const stamp = Date.now();
     let wSeq = Math.max(0, ...T.D.works.map((w) => parseInt(String(w.work_id).replace(/^W/, ""), 10) || 0)) + 1;
     let pSeq = Math.max(0, ...T.D.videos.map((p) => parseInt(String(p.post_id || p.id).replace(/^P/, ""), 10) || 0)) + 1;
     rows.forEach((r, i) => {
-      const t = relTime(r.date || r.t || r.shijian);
+      const { t, title, dur, view, c2, c5, comp, avg, like, cmt, fav, shr, sub, home } = r;
       const workId = "W" + String(wSeq + i).padStart(4, "0");
       const postId = "P" + String(pSeq + i).padStart(4, "0");
-      const title = (r.title || r.biaoti || "演示补录作品 " + (i + 1)).slice(0, 80);
-      const dur = normDur(r.dur || r.duration || r.shichang) || 0;
-      const view = normNum(r.view || r.bofang || r.play);
-      const platform = (r.platform || "douyin").trim();
-      const metrics = {
-        c2: normRate(r.c2 || r.retain2 || r.miao2),
-        c5: normRate(r.c5 || r.win5 || r.miao5),
-        comp: normRate(r.comp || r.wanbo),
-        avg: normNum(r.avg),
-        like: normNum(r.like),
-        cmt: normNum(r.cmt),
-        fav: normNum(r.fav),
-        shr: normNum(r.shr),
-        sub: normNum(r.sub),
-        home: normNum(r.home)
-      };
+      const platform = r.platform || "douyin";
+      const metrics = { c2, c5, comp, avg, like, cmt, fav, shr, sub, home };
       const video = {
         id: "csv-" + (stamp + i), post_id: postId, work_id: workId, platform,
         t, title, desc: r.desc || "演示补录，仅本地",
         dur, view,
-        c2: metrics.c2, c5: metrics.c5, comp: metrics.comp, avg: metrics.avg,
-        prop: null, like: metrics.like, cmt: metrics.cmt, fav: metrics.fav, shr: metrics.shr,
-        sub: metrics.sub, unsub: null, home: metrics.home, fan: null,
+        ...metrics, prop: null, unsub: null, fan: null,
         status: "published", is_original: true, sync_group: null, source_url: null, _csv: true
       };
       const work = {
-        work_id: workId, title, first_at: t, content_type: (r.content_type || r.type || "口播"),
+        work_id: workId, title, first_at: t, content_type: r.content_type || "口播",
         topic_tags: [], dur, cover_hash: null, status: "active", merged_into: null, _csv: true
       };
       T.D.videos.push(video);
@@ -1082,18 +1016,7 @@
     S.sideMode = "work";
     initCatSelect();
     renderAll();
-    $("#csvModal").hidden = true;
     toast(`已补录 ${rows.length} 条，并自动生成作品与 T7d 快照`);
-  }
-
-  function openCsvModal() {
-    const m = $("#csvModal");
-    const ta = $("#csvMd");
-    if (!m || !ta) return;
-    ta.placeholder = "date,title,dur,view,c2,c5,comp,sub\n" +
-      "2026-06-01 10:00,演示作品 A,58,100000,0.35,0.28,0.12,20\n" +
-      "可选列 platform（douyin/xhs/channels/bilibili/kuaishou），缺省 douyin";
-    m.hidden = false;
   }
 
   /* ------------------------------------------------------------------ */
@@ -1418,16 +1341,9 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
-    $("#csvBtn").addEventListener("click", openCsvModal);
-    $("#csvClose").addEventListener("click", () => { $("#csvModal").hidden = true; });
-    $("#csvModal").addEventListener("click", (e) => { if (e.target === $("#csvModal")) $("#csvModal").hidden = true; });
-    $("#csvDo").addEventListener("click", () => applyCSV($("#csvMd").value));
-    $("#csvFile").addEventListener("change", () => {
-      const f = $("#csvFile").files[0];
-      if (!f) return;
-      const rd = new FileReader();
-      rd.onload = () => { $("#csvMd").value = rd.result; toast("已读入 " + f.name); };
-      rd.readAsText(f);
+    window.WarroomCSV.bindDialog({
+      toggle: (visible) => { $("#csvModal").hidden = !visible; },
+      apply: applyCSV, toast
     });
 
     $("#mergeCandBtn").addEventListener("click", () => openMergeModal(S.selWorkId));

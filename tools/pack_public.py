@@ -9,7 +9,7 @@ css = open(os.path.join(ROOT, 'assets/styles.css'), encoding='utf-8').read()
 html = html.replace('<link rel="stylesheet" href="assets/styles.css">', '<style>\n' + css + '\n</style>')
 
 for src in ['vendor/three.min.js', 'data/app-data.js', 'assets/app-core.js',
-            'assets/app-charts.js', 'assets/app-stage.js', 'assets/app-ui.js']:
+            'assets/app-charts.js', 'assets/app-stage.js', 'assets/csv-import.js', 'assets/app-ui.js']:
     tag = '<script src="%s"></script>' % src
     if tag not in html:
         raise SystemExit('missing tag: ' + tag)

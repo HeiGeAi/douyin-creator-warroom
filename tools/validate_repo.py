@@ -23,6 +23,7 @@ required = [
     "assets/app-core.js",
     "assets/app-charts.js",
     "assets/app-stage.js",
+    "assets/csv-import.js",
     "assets/app-ui.js",
     "assets/img/advisor.svg",
     "vendor/three.min.js",
@@ -129,6 +130,7 @@ scan_files = [
     "data/app-data.js",
     "assets/app-core.js",
     "assets/app-stage.js",
+    "assets/csv-import.js",
     "assets/app-ui.js",
     "assets/styles.css",
     "tools/pack_public.py",
@@ -154,7 +156,7 @@ check("mergeCandidates" in ui_txt and "splitPost" in ui_txt, "merge / split UI m
 # ---------- offline single file: size, inline list, no local asset refs ----------
 pack_txt = (ROOT / "tools/pack_public.py").read_text(encoding="utf-8") if (ROOT / "tools/pack_public.py").is_file() else ""
 pack_sources = ["vendor/three.min.js", "data/app-data.js", "assets/app-core.js",
-                "assets/app-charts.js", "assets/app-stage.js", "assets/app-ui.js"]
+                "assets/app-charts.js", "assets/app-stage.js", "assets/csv-import.js", "assets/app-ui.js"]
 for src in pack_sources:
     check(src in pack_txt, f"pack_public.py missing inline source: {src}")
 
@@ -172,6 +174,13 @@ if single.is_file():
 readme = (ROOT / "README.md").read_text(encoding="utf-8") if (ROOT / "README.md").is_file() else ""
 check("1.5.0" in readme or "v1.5" in readme, "README must mention v1.5")
 check("120" in readme and "多平台" in readme, "README must describe multi-platform demo data")
+
+# The offline copy must include the same CSV parser and dialog as the web page.
+csv_source = ROOT / "assets/csv-import.js"
+offline = ROOT / "抖音创作者作战室-演示版.html"
+if csv_source.is_file() and offline.is_file():
+    check(csv_source.read_text(encoding="utf-8") in offline.read_text(encoding="utf-8"),
+          "Offline CSV importer is stale. Run python3 tools/pack_public.py")
 
 if ERRORS:
     print("VALIDATION FAILED:")
