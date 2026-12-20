@@ -80,7 +80,7 @@
 把下面这段提示词直接发给你电脑里的 **豆包工作（DoubaoWork）**，它会自动克隆本仓库、连上你本人已登录的抖音创作者中心，帮你生成专属个人版并开启日常复盘（完整多套提示词见 [`prompts/doubao-work-oneclick-clone.md`](prompts/doubao-work-oneclick-clone.md)）：
 
 ```text
-请帮我基于开源仓库 HeiGeAi/douyin-creator-warroom 复刻一套属于我自己的抖音创作者三维作战室：
+请帮我基于公开仓库 HeiGeAi/douyin-creator-warroom 复刻一套属于我自己的抖音创作者三维作战室：
 
 1. 把这个仓库克隆到本地项目目录，保留清透冷白底盘 + 单一翡翠绿（#07C160）视觉风格和 A / B / C 三个 3D 交互视图。
 2. 在内置浏览器里打开我已登录的抖音创作者中心“数据中心 / 投稿列表”，低频安全读取我本人名下的作品数据（如未登录先暂停等我扫码；严禁高频请求，绝不抓取他人账号）。
