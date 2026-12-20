@@ -131,8 +131,8 @@
     return T.NOW - Number(S.range) * 86400;
   }
 
-  function renderKpi(list) {
-    const mainList = T.currentWorks().map((w) => (w.main ? T.postAt(w.main, S.point) : null)).filter((v) => v && v.hasStat);
+  function renderKpi(works) {
+    const mainList = works.map((w) => (w.main ? T.postAt(w.main, S.point) : null)).filter((v) => v && v.hasStat);
     const a = T.agg(mainList);
     const prev = T.prevList(mainList);
     const pa = prev && prev.length ? T.agg(prev) : null;
@@ -142,7 +142,7 @@
     };
 
     // 平台播放分行
-    const rows = T.platformBreakdown(T.currentWorks());
+    const rows = T.platformBreakdown(works);
     const platRows = $("#platRows");
     if (platRows) {
       platRows.innerHTML = rows.map((r) => `
@@ -153,8 +153,6 @@
           <em>${r.posts} 条</em>
         </div>`).join("") || `<div class="empty-mini">当前筛选没有发布记录</div>`;
     }
-    const note = $("#platNote");
-    if (note) note.textContent = `${T.currentWorks().length} 个作品 · ${T.videos.length} 条发布记录`;
 
     KPIS.forEach((d) => {
       const valEl = $("#kpiVal-" + d.key);
@@ -183,13 +181,6 @@
       }
       if (spEl) spEl.innerHTML = sparkSVG(T.bucketSeries(mainList, d.key, bucketFrom(mainList), T.NOW), RV.green);
     });
-
-    // 覆盖率
-    const cal = $("#cal");
-    if (cal) {
-      const all = T.currentWorks();
-      cal.textContent = `作品 ${all.length} 个 / 发布 ${T.videos.length} 条 / ${rows.filter((r) => r.posts > 0).length} 个平台有数据`;
-    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -223,11 +214,12 @@
     const list = S.view === "A" ? T.currentList() : stageMainList();
     if (S.view === "A") {
       if (S.dim === "platform") {
-        const plats = new Set(list.map((v) => v.platform));
-        return `<b>${list.length}</b> 条发布记录<span class="sm2">${plats.size} 个平台 · 柱色按平台</span>`;
+        const plats = T.uniquePlatforms(list);
+        return `<b>${list.length}</b> 条发布记录<span class="sm2">${plats.length} 个平台 · 柱色按平台</span>`;
       }
       const works = T.currentWorks();
-      return `<b>${works.length}</b> 个作品<span class="sm2">${new Set(works.flatMap((w) => w.posts.map((p) => p.platform))).size} 个平台 · 不出现跨平台总和</span>`;
+      const plats = T.uniquePlatforms(works.flatMap((w) => w.posts));
+      return `<b>${works.length}</b> 个作品<span class="sm2">${plats.length} 个平台 · 不出现跨平台总和</span>`;
     }
     if (S.view === "B") {
       const a = T.agg(list);
@@ -246,8 +238,8 @@
 
   function stageLegend() {
     if (S.view === "A" && S.dim === "platform") {
-      const have = new Set(T.currentList().map((v) => v.platform));
-      const plats = T.PLATFORM_ORDER.filter((p) => have.has(p));
+      const have = T.uniquePlatforms(T.currentList());
+      const plats = T.PLATFORM_ORDER.filter((p) => have.includes(p));
       return plats.map((p) => `<div class="lg-row"><i class="dot" style="background:${T.platformColor(p)}"></i>${esc(T.platformName(p))}</div>`).join("") +
         `<div class="lg-sep"></div><div class="lg-note">柱高＝该条播放<br>柱色＝平台</div>`;
     }
@@ -345,7 +337,7 @@
     if (!tip) return;
     if (!v) { tip.classList.remove("show"); return; }
     const rows = v.posts
-      ? `<div class="row"><span>平台</span><b>${v.posts.length} 个</b></div>
+      ? `<div class="row"><span>平台</span><b>${v.platforms.length} 个</b></div>
          <div class="row"><span>主平台播放</span><b>${T.fmtNum(v.main.view)}</b></div>
          <div class="row"><span>完播</span><b>${T.fmtPct(v.main.comp)}</b></div>
          <div class="row"><span>作品编号</span><b>${esc(v.work_id)}</b></div>`
@@ -420,7 +412,8 @@
     const s = p(a0);
     const e = p(a1);
     if (a1 - a0 >= 359.9) return "";
-    return `M ${s[0].toFixed(2)} ${s[1].toFixed(2)} A ${r} ${r} 0 0 1 ${e[0].toFixed(2)} ${e[1].toFixed(2)}`;
+    const largeArc = a1 - a0 > 180 ? 1 : 0;
+    return `M ${s[0].toFixed(2)} ${s[1].toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${e[0].toFixed(2)} ${e[1].toFixed(2)}`;
   }
 
   function ringSVG(ring) {
@@ -461,7 +454,7 @@
     const ring = T.ringData(work, S.ringMetric || "view", S.point);
     const main = stats.main || {};
     const posts = work.posts || [];
-    const platforms = posts.map((p) => p.platform);
+    const platforms = work.platforms;
     const conflict = T.conflictOfWork(work.work_id);
     const cover = work.cover_hash ? "" : `<span class="pill warn">缺封面</span>`;
     const syncDot = (p) => p.sync_group ? `<span class="sync-tag" title="同步发布组 ${esc(p.sync_group)}">${esc(p.sync_group)}</span>` : `<span class="muted">—</span>`;
@@ -549,7 +542,7 @@
       <div class="diag-list">
         <div class="diag-item ${stats.viewPct >= 60 ? "good" : (stats.viewPct >= 40 ? "warn" : "bad")}">
           <span class="sign">${stats.viewPct >= 60 ? "▲" : (stats.viewPct >= 40 ? "◆" : "▼")}</span>
-          <div><b>平台覆盖 ${platforms.length} 个</b><p>${esc(T.platformName(main.platform))} 主平台播放 ${T.fmtNum(main.view)}，处于全量作品 ${T.fmtNum(stats.viewPct)} 分位。${platforms.length > 1 ? "其余平台播放分开列，不做合计。" : "当前只有单平台记录。"}</p></div>
+          <div><b>平台覆盖 ${stats.platforms} 个</b><p>${esc(T.platformName(main.platform))} 主平台播放 ${T.fmtNum(main.view)}，处于全量作品 ${T.fmtNum(stats.viewPct)} 分位。${stats.platforms > 1 ? "其余平台播放分开列，不做合计。" : "当前只有单平台记录。"}</p></div>
         </div>
         <div class="diag-item ${stats.c5Pct >= 60 ? "good" : (stats.c5Pct >= 40 ? "warn" : "bad")}">
           <span class="sign">${stats.c5Pct >= 60 ? "▲" : (stats.c5Pct >= 40 ? "◆" : "▼")}</span>
@@ -571,7 +564,7 @@
   function checkupHTML(post) {
     const work = T.workById(post.work_id);
     if (!work) return workDetailHTML(null);
-    const platforms = Array.from(new Set(work.posts.map((p) => p.platform)));
+    const platforms = work.platforms;
     const cps = ["T24h", "T72h", "T7d"];
     let cp = S.checkPoint || T.latestCheckpoint(post) || "T24h";
     if (!T.D.snapshots.some((s) => s.post_id === post.post_id && s.checkpoint === cp)) cp = T.latestCheckpoint(post) || "";
@@ -770,7 +763,7 @@
           <span>${esc(T.shorten(w.title, 8))}</span></div>`;
       }).join("");
       const more = (c.works || []).length > 3 ? `<div class="cal-more">加 ${c.works.length - 3}</div>` : "";
-      const plats = Array.from(new Set((c.posts || []).map((p) => p.platform)));
+      const plats = T.uniquePlatforms(c.posts || []);
       return `<div class="cal-cell ${inMonth ? "" : "out"} ${c.gap ? "gap" : ""} ${level ? "conf-" + level : ""} ${S.calDay === c.key ? "sel" : ""}" data-day="${c.key}">
         <div class="cal-day"><b>${d.getDate()}</b>${c.gap ? `<span class="gap-tag">断更</span>` : ""}${level ? `<span class="conf-tri" title="同步发布冲突">▲</span>` : ""}</div>
         <div class="cal-items">${items}${more}</div>
@@ -816,7 +809,7 @@
     const maxV = Math.max(1, ...list.map((w) => (w.main && w.main.view) || 0));
     rankBody.innerHTML = list.map((w) => {
       const m = w.main || {};
-      const plats = w.posts.map((p) => p.platform);
+      const plats = w.platforms;
       const bar = `<div class="rbar"><i style="width:${Math.max(2, (m.view || 0) / maxV * 100)}%"></i></div>`;
       return `<tr data-id="${w.work_id}">
         <td><div class="rtitle-row"><span class="rcover">${esc(w.work_id.slice(-2))}</span><div><div class="rtitle">${esc(T.shorten(w.title, 40))} ${plats.map((p) => dot(p)).join("")}</div><div class="rmeta">${esc(w.content_type)} · ${plats.length} 平台 · ${w.work_id}</div></div></div></td>
@@ -886,10 +879,10 @@
       ${current ? `<div class="merge-current"><span class="crumb">当前作品</span><b>${esc(current.title)}</b><em>${current.work_id} · ${current.posts.length} 条记录</em></div>
         <div class="merge-sub">选择要并入的作品。系统会按最早发布时间保留作品编号，并把当前记录并入目标作品。</div>
         <div class="merge-targets">${targets.map((t) => `<div class="mt-row"><div><b>${esc(t.w.title)}</b><span>${t.w.work_id} · ${t.w.posts.length} 条 · 相似度 ${t.s.toFixed(2)}</span></div><button class="mini-btn" data-merge-into="${t.w.work_id}">并入</button></div>`).join("") || `<div class="empty-mini">没有可并入的作品</div>`}</div>` : ""}
-      <div class="sec-title"><span>待确认归并候选</span><span class="sec-hint">0.85 以上自动归并，0.60 到 0.85 人工确认</span></div>
+      <div class="sec-title"><span>待确认归并候选</span><span class="sec-hint">相似度达到 0.60 列为候选，达到 0.85 标记为高相似候选</span></div>
       <div class="cand-list">${cands.map((c) => `<div class="cand-row">
-        <div class="cand-main"><b>${esc(c.a.title)}</b><span>${esc(c.b.title)}</span><em>${c.a.work_id} / ${c.b.work_id} · 相似度 ${c.score.toFixed(3)} · ${esc(c.reason || "同类型同题材")}</em></div>
-        <button class="mini-btn" data-merge-pair="${c.a.work_id}|${c.b.work_id}">合并两条</button>
+        <div class="cand-main"><b>${esc(c.a.title)}</b><span>${esc(c.b.title)}</span><em>${c.a.work_id} / ${c.b.work_id} · 相似度 ${c.score.toFixed(3)} · ${c.highSimilarity ? "高相似候选" : "待确认"}</em></div>
+        <button class="mini-btn" data-merge-pair="${c.a.work_id}|${c.b.work_id}">确认合并</button>
       </div>`).join("") || `<div class="empty-mini">当前没有 0.60 以上候选</div>`}</div>`;
     renderAudit();
     modal.hidden = false;
@@ -974,7 +967,7 @@
     const target = a.first_at <= b.first_at ? a : b;
     const source = a.first_at <= b.first_at ? b : a;
     T.mergeWorks(source.work_id, target.work_id);
-    toast(`已合并 ${source.work_id} 到 ${target.work_id}，可撤销需重置演示数据`);
+    toast(`已将 ${source.work_id} 并入 ${target.work_id}。如需撤销，请重置演示数据。`);
     openMergeModal();
     renderAll();
   }
@@ -1094,25 +1087,32 @@
     }
   }
 
-  function renderMeta(list) {
+  function renderMeta(works) {
+    const posts = works.flatMap((w) => w.posts);
+    const counts = `${works.length} 个作品 · ${posts.length} 条发布记录`;
+    const coverage = `${counts} · ${T.uniquePlatforms(posts).length} 个平台`;
+    const note = $("#platNote");
+    if (note) note.textContent = counts;
+    const cal = $("#cal");
+    if (cal) cal.textContent = coverage;
     const syncEl = $("#syncMeta");
-    if (syncEl) {
-      syncEl.textContent = `${T.currentWorks().length} 个作品 · ${T.videos.length} 条发布记录 · ${T.D.meta.platforms.length} 个平台`;
-    }
+    if (syncEl) syncEl.textContent = coverage;
   }
 
   function renderAll() {
     const list = T.currentList();
-    renderKpi(list);
+    const works = T.currentWorks();
+    renderKpi(works);
     renderGene(list);
     renderRank();
-    renderMeta(list);
+    renderMeta(works);
     if (S.mode === "calendar") {
       renderCalendar();
       renderSide(list);
     } else {
       renderStage(list);
       renderSide(list);
+      if (S.sideMode === "work") updateStageInfo(S.selWorkId);
     }
     syncViewTabs();
     renderConflictBadge();
@@ -1429,7 +1429,6 @@
     S.selPostId = "";
 
     renderAll();
-    updateStageInfo(S.selWorkId);
     syncLatest(T.currentList());
     $("#calendarWrap").hidden = true;
     setTimeout(() => { if (window.Stage) Stage.resize(); layoutCompass(); }, 60);

@@ -61,6 +61,7 @@
   }
   function platformName(key) { return (PLATFORM_META[key] || PLATFORM_META.other).name; }
   function platformColor(key) { return (PLATFORM_META[key] || PLATFORM_META.other).color; }
+  function uniquePlatforms(posts) { return [...new Set(posts.map((p) => p.platform))]; }
   function stageTint(key) {
     return {
       douyin: { body: 0xCBD5E1, cap: 0x111827 },
@@ -276,8 +277,7 @@
       const main = sorted.filter((p) => p.platform === 'douyin')[0] || sorted[0];
       const o = Object.assign({}, w);
       o.posts = sorted;
-      o.platforms = [];
-      sorted.forEach((p) => { if (o.platforms.indexOf(p.platform) < 0) o.platforms.push(p.platform); });
+      o.platforms = uniquePlatforms(sorted);
       o.main = main;
       o.cat = main.cat;
       o.first_at = Number(w.first_at) || sorted[0].t;
@@ -350,11 +350,8 @@
     const out = [];
     ws.forEach((w) => {
       if (!w.main) return;
-      const p = postAt(w.main, state.point);
-      p.id = w.work_id;
-      p._isWork = true;
-      p._work = w;
-      p.work_id = w.work_id;
+      // 最新快照会返回原记录，作品视图的编号和标记只写到副本。
+      const p = { ...postAt(w.main, state.point), id: w.work_id, _isWork: true, _work: w };
       if (!p.hasStat) return;
       out.push(p);
     });
@@ -627,28 +624,28 @@
   function conflictGroups() {
     const out = [];
     works.forEach((w) => {
-      const ps = w.posts.filter((p) => p.status !== 'deleted').slice().sort((a, b) => a.t - b.t);
-      let cluster = [];
-      let start = 0;
-      ps.forEach((p) => {
-        if (!cluster.length) { cluster = [p]; start = p.t; return; }
-        if (p.t - start <= 86400) cluster.push(p);
-        else {
-          if (cluster.length >= 2) out.push(makeConflict(w, cluster));
-          cluster = [p]; start = p.t;
-        }
-      });
-      if (cluster.length >= 2) out.push(makeConflict(w, cluster));
+      // rebuild 已按发布时间排序。同平台的后续记录仍可作为下一个窗口的起点。
+      const ps = w.posts.filter((p) => p.status !== 'deleted');
+      let end = 0;
+      for (let start = 0; start < ps.length - 1; start++) {
+        const previousEnd = end;
+        while (end < ps.length && ps[end].t - ps[start].t <= 86400) end++;
+        // 没有新记录时，当前窗口完全包含在上一个窗口中。
+        if (end === previousEnd || end - start < 2) continue;
+        const posts = ps.slice(start, end);
+        const count = uniquePlatforms(posts).length;
+        if (count >= 2) out.push(makeConflict(w, posts, count));
+      }
     });
     return out.sort((a, b) => b.start - a.start);
   }
-  function makeConflict(w, ps) {
+  function makeConflict(w, ps, count) {
     return {
-      work_id: w.work_id, title: w.title, posts: ps, count: ps.length,
+      work_id: w.work_id, title: w.title, posts: ps, count,
       start: ps[0].t, end: ps[ps.length - 1].t,
-      level: ps.length >= 3 ? 'red' : 'yellow',
-      label: ps.length >= 3 ? '多平台同步' : '同步发布',
-      text: `同一作品在 24 小时内发了 ${ps.length} 个平台。平台可能判非首发或搬运，流量也可能互相稀释。建议确定一个主平台首发，其余平台错峰发布，分发时改标题、封面或开头三秒。具体规则以各平台当期政策为准。`,
+      level: count >= 3 ? 'red' : 'yellow',
+      label: count >= 3 ? '多平台同步' : '同步发布',
+      text: `同一作品在 24 小时内发了 ${count} 个平台。平台可能判非首发或搬运，流量也可能互相稀释。建议确定一个主平台首发，其余平台错峰发布，分发时改标题、封面或开头三秒。具体规则以各平台当期政策为准。`,
       date: fmtDate(ps[0].t)
     };
   }
@@ -790,7 +787,8 @@
       if (!candidatePair(a, b)) continue;
       const score = simScore(a, b);
       if (score < 0.60) continue;
-      out.push({ a, b, score, auto: score >= 0.85, title: titleSim(a.title, b.title), cover: coverSim(a.cover_hash, b.cover_hash), dur: durSim(a.dur, b.dur), time: timeSim(a.first_at, b.first_at) });
+      // 阈值只标记高相似候选，所有归并都需人工确认。
+      out.push({ a, b, score, highSimilarity: score >= 0.85, title: titleSim(a.title, b.title), cover: coverSim(a.cover_hash, b.cover_hash), dur: durSim(a.dur, b.dur), time: timeSim(a.first_at, b.first_at) });
     }
     return out.sort((x, y) => y.score - x.score);
   }
@@ -979,7 +977,7 @@
   window.T = {
     D, NOW, videos, works, statVideos, base, state,
     PLATFORM_ORDER, PLATFORM_META, CHECKPOINTS, CP_LABEL, SNAP_FIELDS,
-    platformName, platformColor, stageTint, contentTypeOf,
+    platformName, platformColor, uniquePlatforms, stageTint, contentTypeOf,
     CATS, CAT_ORDER, classify,
     rangeWindow, currentWorks, currentPosts, currentList, prevList, allMatched, allWorks, agg, byCat, byDur, groupStats, bucketSeries,
     DUR_BUCKETS, radarScores, diagnose, strategy, topics, briefing,
