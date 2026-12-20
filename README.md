@@ -11,7 +11,7 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-免登录镜像-2563EB.svg)](https://heigeai.github.io/douyin-creator-warroom/)
 ![Three.js](https://img.shields.io/badge/3D-Three.js%20r149-0e7490.svg)
 ![Zero Backend](https://img.shields.io/badge/backend-none%20%7C%20100%25%20local-1f2937.svg)
-![License](https://img.shields.io/badge/license-MIT-green.svg)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 **抖音创作者三维作战室 · 丢给豆包工作就能一键复刻的 3D 数据复盘台 | Interactive 3D Douyin Creator Analytics War Room**
 
@@ -196,10 +196,10 @@ Open `http://127.0.0.1:8787/index.html`, click **CSV 补录**, and test with `ex
 
 ## 致谢 | Credits
 
-由 [@HeiGeAi](https://github.com/HeiGeAi)（问问黑哥）使用豆包工作实测打造。本项目为个人开源演示作品，非抖音官方产品；“抖音”商标及名称归其各自权利人所有。
+由 [@HeiGeAi](https://github.com/HeiGeAi)（问问黑哥）使用豆包工作实测打造。本项目为个人源码公开的演示作品，非抖音官方产品；“抖音”商标及名称归其各自权利人所有。
 
 ## 许可证 | License
 
-MIT。随便用，随便改，随便分享。
+本项目的原创部分采用 [MIT + NO CLAUDE (MITNC-1.0)](LICENSE)。该许可不向 Anthropic 及第 2 条列明的其他主体授权。此前按 MIT 发布的版本仍适用 MIT，第三方内容保留原许可。
 
-MIT License. Use it, fork it, share it.
+Original work is available under [MIT + NO CLAUDE (MITNC-1.0)](LICENSE). Section 2 excludes Anthropic and the other parties defined there. Earlier MIT versions and third-party materials retain their original licenses.
