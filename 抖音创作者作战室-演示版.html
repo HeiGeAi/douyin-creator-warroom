@@ -1248,10 +1248,10 @@ textarea.md{width:100%; min-height:210px; border:0; outline:none; resize:none; d
   <div class="sheet" style="width:min(760px,94vw)">
     <div class="sheet-head">
       <h3>导入本地 CSV 补录</h3>
-      <span class="meta">表头需含 title / date / view 等列，缺失列按 0 处理</span>
+      <span class="meta">必填 title / date / view，缺失的比率和平均时长不参与均值</span>
       <button class="x" id="csvClose">✕</button>
     </div>
-    <textarea class="md" id="csvMd" spellcheck="false" placeholder="在此粘贴 CSV 内容…"></textarea>
+    <textarea class="md" id="csvMd" spellcheck="false" placeholder="粘贴 CSV，日期按北京时间显示。时长 dur 填毫秒数或分:秒。"></textarea>
     <div class="sheet-foot">
       <span class="hint">示例：title,date,view,c2,c5,comp,avg,like,cmt,fav,shr,sub,home,dur</span>
       <input type="file" id="csvFile" accept=".csv,text/csv" style="font-size:11px;color:#9DACC2;max-width:210px">
@@ -1279,7 +1279,9 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
 /* 核心数据层：全部指标由演示数据字段在前端实时计算，无任何写死数值 */
 (function () {
   const D = window.DY_DATA;
-  const NOW = Math.round(D.meta.fetchedAt / 1000); // 抓取时刻，统一时点口径
+  const fetchedAt = Math.round(D.meta.fetchedAt / 1000); // 抓取时刻，统一时点口径
+  // Keep the original demo timestamp intact. Imported publications can extend the range.
+  let NOW = fetchedAt;
 
   // ---------- 工具 ----------
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -1304,7 +1306,10 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
   }
   function fmtFull(n) { return Math.round(Number(n) || 0).toLocaleString('zh-CN'); }
   const isNum = (x) => x != null && isFinite(Number(x)) && Number(x) === Number(x);
-  const meanV = (list, k) => mean(list.filter((v) => isNum(v[k])), (v) => v[k]);
+  function meanV(list, k) {
+    const sample = list.filter((v) => isNum(v[k]));
+    return sample.length ? mean(sample, (v) => v[k]) : null;
+  }
   const cntV = (list, k) => list.filter((v) => isNum(v[k])).length;
   function fmtPct(x, d = 1) {
     if (!isNum(x)) return '—';
@@ -1315,15 +1320,12 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     const m = Math.floor(sec / 60), s = sec % 60;
     return m + ':' + String(s).padStart(2, '0');
   }
+  // Dates without an offset are imported at midnight in China. Display in the same zone.
   function fmtDate(t) {
-    const d = new Date((t || 0) * 1000);
-    const p = (x) => String(x).padStart(2, '0');
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    return fmtDateTime(t).slice(0, 10);
   }
   function fmtDateTime(t) {
-    const d = new Date((t || 0) * 1000);
-    const p = (x) => String(x).padStart(2, '0');
-    return fmtDate(t) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    return new Date(((Number(t) || 0) + 8 * 3600) * 1000).toISOString().slice(0, 16).replace('T', ' ');
   }
 
   // ---------- 题材自动聚类（基于标题+正文关键词打分） ----------
@@ -1358,30 +1360,50 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
   const sub10k = (v) => (v.view > 0 ? (v.sub / v.view) * 10000 : 0);
   const stay2s = (v) => (isNum(v.c2) ? 1 - v.c2 : null); // 黄金2秒留存
 
-  const videos = D.videos.map((v) => Object.assign({}, v, {
+  const prepareVideo = (v) => Object.assign({}, v, {
     cat: classify(v),
     inter: interOf(v),
     sub10k: sub10k(v),
     stay: stay2s(v),
     hasStat: v.view > 0
-  }));
+  });
 
-  const statVideos = videos.filter((v) => v.hasStat);
-  const base = { // 账号全量基准（仅含有数据作品）
-    view: sum(statVideos, (v) => v.view),
-    c2: meanV(statVideos, 'c2'),
-    c5: meanV(statVideos, 'c5'),
-    comp: meanV(statVideos, 'comp'),
-    avg: meanV(statVideos, 'avg'),
-    c2n: cntV(statVideos, 'c2'), c5n: cntV(statVideos, 'c5'),
-    compn: cntV(statVideos, 'comp'), avgn: cntV(statVideos, 'avg'),
-    interNr: sum(statVideos, (v) => v.like + v.cmt + v.fav + v.shr) / Math.max(1, sum(statVideos, (v) => v.view)),
-    sub10k: sum(statVideos, (v) => v.sub) / Math.max(1, sum(statVideos, (v) => v.view)) * 10000,
-    like: sum(statVideos, (v) => v.like), cmt: sum(statVideos, (v) => v.cmt),
-    fav: sum(statVideos, (v) => v.fav), shr: sum(statVideos, (v) => v.shr),
-    sub: sum(statVideos, (v) => v.sub), home: sum(statVideos, (v) => v.home),
-    n: statVideos.length
-  };
+  const videos = D.videos.map(prepareVideo);
+  const statVideos = [];
+  const base = {};
+  function rebuildStats() {
+    statVideos.length = 0;
+    for (const v of videos) if (v.hasStat) statVideos.push(v);
+    const a = agg(statVideos);
+    Object.assign(base, {
+      n: a.n, view: a.views, c2: a.c2, c5: a.c5, comp: a.comp, avg: a.avg,
+      c2n: a.c2n, c5n: a.c5n, compn: a.compn, avgn: a.avgn,
+      interNr: a.inter, sub10k: a.sub10k, like: a.likes, cmt: a.cmts,
+      fav: a.favs, shr: a.shrs, sub: a.subs, home: a.home
+    });
+  }
+  rebuildStats();
+
+  function importRows(rows) {
+    const added = rows.map((row, i) => {
+      const video = {
+        ...row, id: 'csv-' + (videos.length + i), type: row.dur ? 2 : 1,
+        st: 0, prop: 0, unsub: 0, fan: 0, dis: 0, cover: '', stats: row.view > 0,
+        imported: true
+      };
+      for (const k of ['like', 'cmt', 'fav', 'shr', 'sub', 'home']) {
+        if (video[k] == null) video[k] = 0;
+      }
+      return prepareVideo(video);
+    });
+    // Keep the exported array identities and the file's original row order.
+    for (const v of added) if (Number.isFinite(v.t)) NOW = Math.max(NOW, v.t);
+    const all = added.concat(videos);
+    videos.length = 0;
+    for (const v of all) videos.push(v);
+    rebuildStats();
+    return added;
+  }
 
   const state = {
     range: '90', q: '', cat: '全部', view: 'A',
@@ -1413,6 +1435,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
   function allMatched() { return videos.filter((v) => matches(v)); }
 
   function agg(list) {
+    const c2 = meanV(list, 'c2');
     const n = list.length;
     const views = sum(list, (v) => v.view);
     const likes = sum(list, (v) => v.like), cmts = sum(list, (v) => v.cmt),
@@ -1420,14 +1443,14 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     return {
       n, views, likes, cmts, favs, shrs, subs,
       home: sum(list, (v) => v.home),
-      c2: meanV(list, 'c2'), c5: meanV(list, 'c5'), comp: meanV(list, 'comp'),
-      avg: meanV(list, 'avg'), stay: 1 - meanV(list, 'c2'),
+      c2, c5: meanV(list, 'c5'), comp: meanV(list, 'comp'),
+      avg: meanV(list, 'avg'), stay: c2 == null ? null : 1 - c2,
       c2n: cntV(list, 'c2'), c5n: cntV(list, 'c5'), compn: cntV(list, 'comp'), avgn: cntV(list, 'avg'),
       durPlayed: list.filter((v) => v.dur > 0).length,
       inter: views ? (likes + cmts + favs + shrs) / views : 0,
       sub10k: views ? (subs / views) * 10000 : 0,
       medView: median(list.map((v) => v.view)),
-      maxView: list.length ? Math.max.apply(null, list.map((v) => v.view)) : 0,
+      maxView: list.reduce((m, v) => Math.max(m, v.view), 0),
       favRate: likes ? favs / likes : 0
     };
   }
@@ -1456,7 +1479,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
       if (!buckets[b]) buckets[b] = [];
       buckets[b].push(v);
     });
-    const n = Math.max(1, Math.ceil(span / step));
+    const n = Math.max(1, Math.floor(span / step) + 1);
     const out = [];
     for (let i = 0; i < n; i++) {
       const g = buckets[i] || [];
@@ -1476,7 +1499,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     { name: '15-30s', min: 15, max: 30 },
     { name: '30-60s', min: 30, max: 60 },
     { name: '60-120s', min: 60, max: 120 },
-    { name: '>120s', min: 120, max: 1e9 }
+    { name: '>120s', min: 120, max: Infinity }
   ];
 
   function groupStats(list, keyFn, keys) {
@@ -1506,7 +1529,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
 
   function byDur(list) {
     return DUR_BUCKETS.map((b) => {
-      const g = list.filter((v) => v.dur > 0 && v.dur / 1000 >= b.min && (v.dur / 1000 < b.max || (b.max === 1e9 && v.dur / 1000 >= 120)));
+      const g = list.filter((v) => v.dur / 1000 > b.min && v.dur / 1000 <= b.max);
       const a = agg(g);
       return { key: b.name, n: g.length, comp: a.comp, sub10k: a.sub10k, c5: a.c5, c2: a.c2, view: a.views, inter: a.inter };
     });
@@ -1532,7 +1555,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     });
     return {
       dims: [
-        dim('黄金2秒留存', v.stay, base.c2 ? 1 - base.c2 : 0, p90.stay),
+        dim('黄金2秒留存', v.stay, isNum(base.c2) ? 1 - base.c2 : 0, p90.stay),
         dim('5秒钩子力', v.c5, base.c5, p90.c5),
         dim('完整完播', v.comp, base.comp, p90.comp),
         dim('互动粘性', v.inter, base.interNr, p90.inter),
@@ -1569,17 +1592,17 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
   function strategy(list) {
     const a = agg(list);
     const cats = byCat(list).filter((c) => c.n >= 3);
-    const durs = byDur(list).filter((d) => d.n >= 3);
+    const durs = byDur(list).filter((d) => d.n >= 3 && isNum(d.comp));
     const conclusions = [];
 
     if (cats.length) {
       const best = cats.slice().sort((x, y) => y.sub10k - x.sub10k)[0];
-      const bestComp = cats.slice().sort((x, y) => y.comp - x.comp)[0];
+      const bestComp = cats.filter((c) => isNum(c.comp)).sort((x, y) => y.comp - x.comp)[0];
       conclusions.push({
         t: `${best.key} 是涨粉效率最高的题材`,
         d: `${best.n} 条样本，每万播涨粉 ${best.sub10k.toFixed(1)} 人，是区间均值 ${a.sub10k.toFixed(1)} 人的 ${(best.sub10k / (a.sub10k || 1)).toFixed(1)} 倍；同题材平均 5 秒完播 ${fmtPct(best.c5)}、完播 ${fmtPct(best.comp)}。选题预算应该往这里压。`
       });
-      if (bestComp.key !== best.key) conclusions.push({
+      if (bestComp && bestComp.key !== best.key) conclusions.push({
         t: `${bestComp.key} 的完播最稳（${fmtPct(bestComp.comp)}）`,
         d: `${bestComp.n} 条样本，2 秒跳出 ${fmtPct(bestComp.c2)}、5 秒完播 ${fmtPct(bestComp.c5)}；但每万播只涨 ${bestComp.sub10k.toFixed(1)} 人——它是留人型，不是涨粉型，适合做承接与信任，不适合当拉新主力。`
       });
@@ -1592,27 +1615,29 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
       });
     }
     // 2 秒跳出偏高的共性
-    const highBounce = list.filter((v) => v.c2 >= pctile(list.map((x) => x.c2), 0.75));
-    const lowBounce = list.filter((v) => v.c2 <= pctile(list.map((x) => x.c2), 0.25));
+    const bounce = list.filter((v) => isNum(v.c2));
+    const rates = bounce.map((v) => v.c2);
+    const high = pctile(rates, 0.75), low = pctile(rates, 0.25);
+    const highBounce = bounce.filter((v) => v.c2 >= high);
+    const lowBounce = bounce.filter((v) => v.c2 <= low);
     if (highBounce.length >= 3) {
       const hc = byCat(highBounce).sort((x, y) => y.n - x.n)[0];
       const hd = byDur(highBounce).filter((d) => d.n >= 2).sort((x, y) => y.n - x.n)[0];
       conclusions.push({
         t: `2 秒跳出最高的那一批，问题集中在 ${
           [hc ? hc.key : '', hd ? hd.key : ''].filter(Boolean).join(' / ') || '开头节奏'}`,
-        d: `跳出最高的 ${highBounce.length} 条（c2 均值 ${fmtPct(meano(highBounce, 'c2'))}）对比最低的 ${lowBounce.length} 条（${fmtPct(meano(lowBounce, 'c2'))}），差距 ${fmtPct(meano(highBounce, 'c2') - meano(lowBounce, 'c2'))}。共性不是题材，是前 2 秒没给结论：高跳出组 5 秒完播仅 ${fmtPct(meano(highBounce, 'c5'))}。`
+        d: `跳出最高的 ${highBounce.length} 条（c2 均值 ${fmtPct(meanV(highBounce, 'c2'))}）对比最低的 ${lowBounce.length} 条（${fmtPct(meanV(lowBounce, 'c2'))}），差距 ${fmtPct(meanV(highBounce, 'c2') - meanV(lowBounce, 'c2'))}。共性不是题材，是前 2 秒没给结论：高跳出组 5 秒完播仅 ${fmtPct(meanV(highBounce, 'c5'))}。`
       });
     }
     return { conclusions: conclusions.slice(0, 3), cats, durs, a };
   }
-  function meano(list, k) { const g = list.filter((v) => isNum(v[k])); return g.length ? sum(g, (v) => v[k]) / g.length : 0; }
 
   function topics(list) {
     const a = agg(list);
     const cats = byCat(list).filter((c) => c.n >= 3);
     const top = list.slice().sort((x, y) => y.view - x.view).slice(0, 5);
     const bestCat = cats.slice().sort((x, y) => y.sub10k - x.sub10k)[0];
-    const bestDur = byDur(list).filter((d) => d.n >= 2).sort((x, y) => y.comp - x.comp)[0];
+    const bestDur = byDur(list).filter((d) => d.n >= 2 && isNum(d.comp)).sort((x, y) => y.comp - x.comp)[0];
     const out = [];
     if (bestCat) out.push({
       t: `沿「${bestCat.key}」做 1 条带实测数据的硬核款`,
@@ -1630,36 +1655,43 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     const hooks = [
       `「先说结论：${a.sub10k.toFixed(1)} 人/万播，这是我这批片子的涨粉效率，问题出在前 2 秒。」——用真实数据自曝开场`,
       `「这条我重发了 3 次，第 3 次才跑起来，原因就一个。」——制造缺口，2 秒内给悬念但不给答案`,
-      `「别学我这条，${fmtPct(a.c2)} 的人 2 秒就划走了。」——反面教材式开场，最适合你 ${fmtPct(a.c2)} 的平均跳出`
     ];
+    if (isNum(a.c2)) hooks.push(`「别学我这条，${fmtPct(a.c2)} 的人 2 秒就划走了。」——反面教材式开场，最适合你 ${fmtPct(a.c2)} 的平均跳出`);
     return { topics: out, hooks, a };
   }
 
   function shorten(s, n) { s = s || ''; return s.length > n ? s.slice(0, n) + '…' : s; }
 
   // ---------- 复盘简报 ----------
+  function compareMetric(value, reference, lowerBetter = false) {
+    if (!isNum(value) || !isNum(reference)) return '暂无数据';
+    if (value === reference) return '持平';
+    return (lowerBetter ? value < reference : value > reference) ? '优于基准' : '劣于基准';
+  }
+
   function briefing(list) {
     const a = agg(list);
     const top3 = list.slice().sort((x, y) => y.view - x.view).slice(0, 3);
-    const bottom2 = list.filter((v) => v.view >= 300).slice().sort((x, y) => x.comp - y.comp).slice(0, 2);
+    const bottom2 = list.filter((v) => v.view >= 300 && isNum(v.comp)).slice().sort((x, y) => x.comp - y.comp).slice(0, 2);
     const st = strategy(list);
     const tp = topics(list);
     const rangeName = { all: '全部历史', 7: '近 7 天', 30: '近 30 天', 90: '近 90 天' }[state.range];
     const lines = [];
     lines.push(`# 抖音创作者作战室 · 数据参谋复盘（${rangeName}）`);
     lines.push('');
-    lines.push(`> 数据源：脱敏合成演示数据集（非真实账号） · 生成于 ${fmtDateTime(D.meta.fetchedAt / 1000)} · 统计范围 ${a.n} 条有数据作品${state.q ? ` · 关键词「${state.q}」` : ''}${state.cat !== '全部' ? ` · 题材「${state.cat}」` : ''}`);
+    const source = videos.some((v) => v.imported) ? '演示数据和本地补录' : '脱敏合成演示数据集（非真实账号）';
+    lines.push(`> 数据源：${source} · 统计截至 ${fmtDateTime(NOW)} · 统计范围 ${a.n} 条有数据作品${state.q ? ` · 关键词「${state.q}」` : ''}${state.cat !== '全部' ? ` · 题材「${state.cat}」` : ''}`);
     lines.push('');
     lines.push('## 一、核心数据总览');
     lines.push('');
     lines.push('| 指标 | 数值 | 账号全量基准 | 判断 |');
     lines.push('| --- | --- | --- | --- |');
-    lines.push(`| 总播放量 | ${fmtFull(a.views)} | ${fmtFull(base.view)} | ${a.views >= base.view ? '高于全量累计' : '低于全量累计'} |`);
-    lines.push(`| 平均 2 秒跳出率 | ${fmtPct(a.c2)} | ${fmtPct(base.c2)} | ${a.c2 <= base.c2 ? '优于基准' : '劣于基准'} |`);
-    lines.push(`| 平均 5 秒完播率 | ${fmtPct(a.c5)} | ${fmtPct(base.c5)} | ${a.c5 >= base.c5 ? '优于基准' : '劣于基准'} |`);
-    lines.push(`| 平均整体完播率 | ${fmtPct(a.comp)} | ${fmtPct(base.comp)} | ${a.comp >= base.comp ? '优于基准' : '劣于基准'} |`);
-    lines.push(`| 综合互动率 | ${fmtPct(a.inter, 2)} | ${fmtPct(base.interNr, 2)} | ${a.inter >= base.interNr ? '优于基准' : '劣于基准'} |`);
-    lines.push(`| 每万播涨粉 | ${a.sub10k.toFixed(1)} 人 | ${base.sub10k.toFixed(1)} 人 | ${a.sub10k >= base.sub10k ? '优于基准' : '劣于基准'} |`);
+    lines.push(`| 总播放量 | ${fmtFull(a.views)} | ${fmtFull(base.view)} | ${a.views === base.view ? '持平' : a.views > base.view ? '高于全量累计' : '低于全量累计'} |`);
+    lines.push(`| 平均 2 秒跳出率 | ${fmtPct(a.c2)} | ${fmtPct(base.c2)} | ${compareMetric(a.c2, base.c2, true)} |`);
+    lines.push(`| 平均 5 秒完播率 | ${fmtPct(a.c5)} | ${fmtPct(base.c5)} | ${compareMetric(a.c5, base.c5)} |`);
+    lines.push(`| 平均整体完播率 | ${fmtPct(a.comp)} | ${fmtPct(base.comp)} | ${compareMetric(a.comp, base.comp)} |`);
+    lines.push(`| 综合互动率 | ${fmtPct(a.inter, 2)} | ${fmtPct(base.interNr, 2)} | ${compareMetric(a.inter, base.interNr)} |`);
+    lines.push(`| 每万播涨粉 | ${a.sub10k.toFixed(1)} 人 | ${base.sub10k.toFixed(1)} 人 | ${compareMetric(a.sub10k, base.sub10k)} |`);
     lines.push(`| 区间涨粉 / 掉粉 | ${fmtFull(a.subs)} / ${fmtFull(sum(list, (v) => v.unsub))} | — | 净增 ${fmtFull(a.subs - sum(list, (v) => v.unsub))} |`);
     lines.push(`| 主页访问 | ${fmtFull(a.home)} | — | 每万播带来 ${(a.home / Math.max(1, a.views) * 10000).toFixed(1)} 次主页访问 |`);
     lines.push('');
@@ -1669,7 +1701,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
       lines.push(`### ${i + 1}. 《${shorten(v.title, 40)}》`);
       lines.push(`- 播放 ${fmtFull(v.view)}｜2 秒跳出 ${fmtPct(v.c2)}｜5 秒完播 ${fmtPct(v.c5)}｜完播 ${fmtPct(v.comp)}｜平均播放 ${isNum(v.avg) ? v.avg.toFixed(1) : '—'} 秒`);
       lines.push(`- 互动：赞 ${fmtFull(v.like)}｜评 ${fmtFull(v.cmt)}｜藏 ${fmtFull(v.fav)}｜转 ${fmtFull(v.shr)}｜综合互动率 ${fmtPct(v.inter, 2)}｜涨粉 ${v.sub}｜主页访问 ${fmtFull(v.home)}`);
-      lines.push(`- 可复用点：${v.c5 >= base.c5 ? '5 秒钩子高于均值，' : ''}${v.fav / Math.max(1, v.like) >= 0.25 ? '收藏/赞高，属于可回看干货，' : ''}${v.inter >= base.interNr ? '互动密度高于均值，' : ''}题材落在「${v.cat}」。`);
+      lines.push(`- 可复用点：${isNum(v.c5) && isNum(base.c5) && v.c5 > base.c5 ? '5 秒钩子高于均值，' : ''}${v.fav / Math.max(1, v.like) >= 0.25 ? '收藏/赞高，属于可回看干货，' : ''}${v.inter > base.interNr ? '互动密度高于均值，' : ''}题材落在「${v.cat}」。`);
       lines.push('');
     });
     lines.push('## 三、Bottom2 低留存急救');
@@ -1688,17 +1720,233 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     tp.hooks.forEach((h) => lines.push(`- ${h}`));
     lines.push('');
     lines.push('---');
-    lines.push(`口径说明：字段口径对齐平台创作者后台指标（view_count / bounce_rate_2s / completion_rate_5s / completion_rate / avg_view_second / like_count / comment_count / favorite_count / share_count / subscribe_count / homepage_visit_count）；本页数值均为脱敏合成演示数据，不代表任何真实账号。综合互动率与每万播涨粉为前端按区间汇总计算。`);
+    lines.push(`口径说明：字段口径对齐平台创作者后台指标（view_count / bounce_rate_2s / completion_rate_5s / completion_rate / avg_view_second / like_count / comment_count / favorite_count / share_count / subscribe_count / homepage_visit_count）；示例数据均为合成，CSV 补录仅在本机参与统计。综合互动率与每万播涨粉为前端按区间汇总计算。`);
     return lines.join('\n');
   }
 
   window.T = {
-    D, NOW, videos, statVideos, base, state,
+    D, get NOW() { return NOW; }, videos, statVideos, base, state, importRows,
     CATS, CAT_ORDER, classify,
     rangeWindow, currentList, prevList, allMatched, agg, byCat, byDur, groupStats, bucketSeries,
     DUR_BUCKETS, radarScores, diagnose, strategy, topics, briefing,
     fmtNum, fmtFull, fmtPct, fmtDur, fmtDate, fmtDateTime, median, pctile, shorten, interOf, sub10k
   };
+})();
+
+</script>
+<script>
+/* CSV input shared by the offline page and the multi-file application. */
+(function () {
+  'use strict';
+
+  function fail(line, message) {
+    throw new Error('第 ' + line + ' 行，' + message);
+  }
+
+  // Pick one separator from the header, then honor quoted fields across physical lines.
+  function readRecords(text) {
+    const source = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    const records = [];
+    let line = 1, start = 1, separator = '';
+    let fields = [], value = '', quoted = false, closed = false;
+    function finishField() {
+      fields.push(closed ? value : value.trim());
+      value = '';
+      closed = false;
+    }
+    for (let i = 0; i <= source.length; i++) {
+      const ch = source[i];
+      if (quoted) {
+        if (ch === undefined) fail(start, '引号未闭合');
+        if (ch === '"' && source[i + 1] === '"') { value += '"'; i++; }
+        else if (ch === '"') { quoted = false; closed = true; }
+        else {
+          if (ch === '\n') line++;
+          value += ch;
+        }
+        continue;
+      }
+      if (!records.length && !separator && [',', ';', '\t'].includes(ch)) separator = ch;
+      if (ch === '\n' || ch === undefined) {
+        if (fields.length || value.trim() || closed) {
+          finishField();
+          records.push({ line: start, fields });
+          fields = [];
+        }
+        value = '';
+        start = ++line;
+      } else if (ch === separator) {
+        finishField();
+      } else if (closed) {
+        if (!/\s/.test(ch)) fail(start, '闭合引号后应为分隔符或换行');
+      } else if (ch === '"') {
+        if (value.trim()) fail(start, '字段中的双引号需要转义');
+        value = '';
+        quoted = true;
+      } else {
+        value += ch;
+      }
+    }
+    if (records.length < 2) throw new Error('CSV 至少需要表头和一行数据');
+    return records;
+  }
+
+  const aliases = {
+    title: ['标题', '文案', 'biaoti'], date: ['日期', '发布时间', 'time', 't', 'shijian'],
+    view: ['播放', '播放量', 'play', 'bofang'], dur: ['时长', 'duration', 'shichang'],
+    c2: ['2s跳出', '跳出率', 'retain2', 'miao2'], c5: ['5s完播', '5秒完播', 'win5', 'miao5'],
+    comp: ['完播', '完播率', 'wanbo'], avg: ['平均播放', '平均播放时长'],
+    like: ['点赞'], cmt: ['评论', 'comment'], fav: ['收藏', 'favorite'],
+    shr: ['转发', 'share'], sub: ['涨粉'], home: ['主页访问'],
+  };
+  const canonical = new Map();
+  for (const [key, names] of Object.entries(aliases)) {
+    for (const name of names) canonical.set(name, key);
+  }
+
+  function timestamp(raw, line) {
+    if (/^\d{10}$/.test(raw)) return Number(raw);
+    if (/^\d{13}$/.test(raw)) return Math.floor(Number(raw) / 1000);
+    const parts = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ](\d{1,2}):([0-5]\d)(?::([0-5]\d)(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/i.exec(raw);
+    if (!parts) fail(line, 'date 请填日期、日期时间或 10/13 位时间戳');
+    const [, year, month, day, hour = '0', minute = '00', second = '00', zone = '+08:00'] = parts;
+    const pad = (x) => x.padStart(2, '0');
+    const date = [year, pad(month), pad(day)].join('-');
+    const midnight = new Date(date + 'T00:00:00Z');
+    const ms = Date.parse(date + 'T' + pad(hour) + ':' + minute + ':' + second + zone);
+    if (!Number.isFinite(ms) || Number(hour) > 23 || !Number.isFinite(+midnight)
+        || midnight.toISOString().slice(0, 10) !== date) fail(line, 'date 不是有效日期时间');
+    return Math.floor(ms / 1000);
+  }
+
+  function numeric(raw, line, key) {
+    if (!raw) return null;
+    const text = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(raw) ? raw.replace(/,/g, '') : raw;
+    if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(text) || !Number.isFinite(Number(text))) {
+      fail(line, key + ' 需要非负数');
+    }
+    const value = Number(text);
+    if (value > Number.MAX_SAFE_INTEGER || (value === 0 && /[1-9]/.test(text))) fail(line, key + ' 超出范围');
+    return value;
+  }
+
+  function rate(raw, line, key) {
+    if (!raw) return null;
+    const percent = /[%％]$/.test(raw);
+    const n = numeric(percent ? raw.slice(0, -1).trim() : raw, line, key);
+    if (n === null || n > 100) fail(line, key + ' 应在 0% 到 100% 之间');
+    const value = percent || n > 1 ? n / 100 : n;
+    if (n > 0 && value === 0) fail(line, key + ' 超出范围');
+    return value;
+  }
+
+  function duration(raw, line) {
+    if (!raw) return 0;
+    let ms;
+    if (raw.includes(':')) {
+      const parts = /^(?:(\d+):)?(\d+):([0-5]?\d(?:\.\d{1,3})?)$/.exec(raw);
+      if (!parts || (parts[1] != null && +parts[2] > 59)) fail(line, 'dur 请填毫秒数或分:秒');
+      ms = ((Number(parts[1] || 0) * 60 + Number(parts[2])) * 60 + Number(parts[3])) * 1000;
+    } else {
+      ms = numeric(raw, line, 'dur');
+    }
+    if (!Number.isSafeInteger(Math.round(ms))) fail(line, 'dur 超出范围');
+    return Math.round(ms);
+  }
+
+  // Normalize the entire batch first. Consumers never see a partially validated file.
+  function parseCSV(text) {
+    const [header, ...records] = readRecords(text);
+    const names = header.fields.map((s) => s.trim().toLowerCase()).map((k) => canonical.get(k) || k);
+    if (!names.includes('title') && names.includes('desc')) names[names.indexOf('desc')] = 'title';
+    if (new Set(names).size !== names.length) fail(header.line, '表头有重复列');
+    for (const key of ['title', 'date', 'view']) {
+      if (!names.includes(key)) fail(header.line, '缺少必需列 ' + key);
+    }
+    return records.map(({ fields, line }) => {
+      if (fields.length !== names.length) fail(line, '列数应为 ' + names.length + '，实际为 ' + fields.length);
+      const row = Object.create(null);
+      names.forEach((name, i) => { row[name] = name === 'title' ? fields[i] : fields[i].trim(); });
+      if (!row.title.trim() || !row.date || !row.view) fail(line, 'title、date 和 view 都必须填写');
+      const view = numeric(row.view, line, 'view');
+      if (!Number.isSafeInteger(view) || /\.\d*[1-9]/.test(row.view)) fail(line, 'view 需要非负整数');
+      const result = {
+        title: row.title, t: timestamp(row.date, line), view, dur: duration(row.dur, line),
+        desc: row.desc || row.title,
+      };
+      for (const key of ['c2', 'c5', 'comp']) result[key] = rate(row[key], line, key);
+      result.avg = numeric(row.avg, line, 'avg');
+      for (const key of ['like', 'cmt', 'fav', 'shr', 'sub', 'home']) {
+        const count = numeric(row[key], line, key);
+        if (count !== null && (!Number.isSafeInteger(count) || /\.\d*[1-9]/.test(row[key]))) {
+          fail(line, key + ' 需要非负整数');
+        }
+        result[key] = count;
+      }
+      return result;
+    });
+  }
+
+  // The textarea holds the entire file. A pending reader may populate it only while current.
+  function bindDialog({ toggle, apply, toast }) {
+    const get = (id) => document.getElementById(id);
+    const editor = get('csvMd'), file = get('csvFile'), submit = get('csvDo');
+    let pending = null;
+    function cancelRead() {
+      const reader = pending;
+      pending = null;
+      if (reader && reader.readyState === 1) reader.abort();
+      submit.disabled = false;
+    }
+    function show(visible) {
+      cancelRead();
+      file.value = '';
+      editor.value = '';
+      toggle(visible);
+    }
+    get('csvBtn').addEventListener('click', () => show(true));
+    get('csvClose').addEventListener('click', () => show(false));
+    get('csvModal').addEventListener('click', (e) => { if (e.target === get('csvModal')) show(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') show(false); });
+    editor.addEventListener('input', () => { cancelRead(); file.value = ''; });
+    file.addEventListener('change', () => {
+      const source = file.files && file.files[0];
+      if (!source) return;
+      cancelRead();
+      editor.value = '';
+      submit.disabled = true;
+      const reader = new FileReader();
+      pending = reader;
+      reader.onload = () => {
+        if (pending !== reader) return;
+        pending = null;
+        submit.disabled = false;
+        editor.value = String(reader.result || '');
+        toast('已读取文件 ' + source.name);
+      };
+      reader.onerror = reader.onabort = () => {
+        if (pending !== reader) return;
+        pending = null;
+        file.value = '';
+        submit.disabled = false;
+        toast('读取失败，请重新选择文件或粘贴 CSV', 'bad');
+      };
+      try { reader.readAsText(source, 'utf-8'); }
+      catch { reader.onerror(); }
+    });
+    submit.addEventListener('click', () => {
+      if (pending) return;
+      if (!editor.value.trim()) return toast('先粘贴 CSV 内容或选择文件', 'bad');
+      let rows;
+      try { rows = parseCSV(editor.value); }
+      catch (err) { toast('CSV 解析失败，' + err.message, 'bad'); return; }
+      apply(rows);
+      show(false);
+    });
+  }
+
+  if (typeof module === 'object' && module.exports) module.exports = { parseCSV };
+  else window.WarroomCSV = { bindDialog, parseCSV };
 })();
 
 </script>
@@ -3237,6 +3485,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     const rad = (x) => 0.46 + 1.74 * clamp01(x);
     let worst = -1, drop = -1;
     for (let i = 0; i < layers.length - 1; i++) {
+      if (layers[i].v == null || layers[i + 1].v == null) continue;
       const d = 1 - (layers[i + 1].v / (layers[i].v || 1e-9));
       if (d > drop) { drop = d; worst = i + 1; }
     }
@@ -4089,6 +4338,9 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
   const $$ = (s, el) => Array.prototype.slice.call((el || document).querySelectorAll(s));
   const byId = (id) => T.videos.filter((v) => v.id === id)[0];
 
+  const escapeText = (value) => String(value || '').replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
   let stageReady = false;
   let stageFail = false;
   let curBrief = '';
@@ -4141,14 +4393,26 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     const prev = S.range === 'all' ? null : T.prevList();
     const ref = prev && prev.length ? T.agg(prev) : baseAgg();
     const refLabel = prev && prev.length ? '较上期' : '较账号均值';
-    const from = list.length ? Math.min.apply(null, list.map((v) => v.t)) : T.NOW - 90 * 86400;
+    const from = list.length ? list.reduce((first, v) => Math.min(first, v.t), T.NOW) : T.NOW - 90 * 86400;
 
     KPIS.forEach((d) => {
       const card = $('.kpi[data-k="' + d.k + '"]');
-      const cur = a[d.k], rv = ref[d.k] || 0;
+      const cur = a[d.k], rv = ref[d.k];
+      if (cur == null || rv == null) {
+        $('[data-val]', card).textContent = d.f(cur);
+        const badge = $('[data-badge]', card), delta = $('[data-delta]', card);
+        badge.className = 'badge mid';
+        badge.textContent = cur == null ? '暂无数据' : '无基准';
+        delta.className = 'delta flat';
+        delta.textContent = '—';
+        $('[data-spark]', card).textContent = '';
+        const cal = $('.cal', card);
+        if (cal) cal.textContent = d.cal + ' · 有效 ' + a[d.k + 'n'] + '/' + list.length + ' 条';
+        return;
+      }
       animateNum($('[data-val]', card), d.k, cur, d.f);
 
-      const rel = rv ? (cur - rv) / Math.abs(rv) : 0;
+      const rel = rv ? (cur - rv) / Math.abs(rv) : Math.sign(cur);
       const improved = d.better === 'up' ? rel > 0 : rel < 0;
       const flat = Math.abs(rel) < 0.03;
       const isPct = d.k !== 'views' && d.k !== 'sub10k';
@@ -4216,7 +4480,9 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
       const st = funnelStats(a);
       m.innerHTML = `<b class="num">${T.fmtPct(st.drop)}</b><div class="lb">最深断层 · ${st.layers[Math.max(0, st.worst - 1)].name} → ${st.layers[st.worst].name}</div>`;
     } else {
-      const n = list.filter((v) => v.c5 >= T.median(list.map((x) => x.c5)) && v.inter >= T.median(list.map((x) => x.inter))).length;
+      const valid = list.filter((v) => v.c5 != null);
+      const medC5 = T.median(valid.map((v) => v.c5)), medInter = T.median(valid.map((v) => v.inter));
+      const n = valid.filter((v) => v.c5 >= medC5 && v.inter >= medInter).length;
       m.innerHTML = `<b class="num">${n}</b><div class="lb">高完播高互动作品 · 共 ${list.length} 条</div>`;
     }
   }
@@ -4232,6 +4498,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     ];
     let worst = 1, drop = -1;
     for (let i = 0; i < layers.length - 1; i++) {
+      if (layers[i].val == null || layers[i + 1].val == null) continue;
       const d = 1 - layers[i + 1].val / (layers[i].val || 1e-9);
       if (d > drop) { drop = d; worst = i + 1; }
     }
@@ -4437,9 +4704,9 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     const v = byId(id);
     if (!v) { tip.classList.remove('show'); return; }
     tip.innerHTML = `
-      <h4>${T.shorten(v.title, 42)}</h4>
+      <h4>${escapeText(T.shorten(v.title, 42))}</h4>
       <div class="row"><span>播放</span><b>${v.view ? T.fmtFull(v.view) : '—'}</b></div>
-      <div class="row"><span>5s 完播 / 完播</span><b>${v.c5 ? T.fmtPct(v.c5) + ' / ' + T.fmtPct(v.comp) : '—'}</b></div>
+      <div class="row"><span>5s 完播 / 完播</span><b>${T.fmtPct(v.c5) + ' / ' + T.fmtPct(v.comp)}</b></div>
       <div class="row"><span>互动率 / 涨粉</span><b>${v.inter ? T.fmtPct(v.inter, 2) : '—'} / ${v.sub}</b></div>
       <div class="row"><span>${T.fmtDate(v.t)} · ${v.dur ? T.fmtDur(v.dur / 1000) : '图文'}</span><b>${v.cat}</b></div>`;
     tip.style.left = p.x + 'px';
@@ -4464,7 +4731,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     if (!v.hasStat) {
       body.innerHTML = `
         ${djSay('这条作品后台只留了点赞评论这些粗指标，我看不到完播，先别拿它做判断。')}
-        <p class="sel-title">${T.shorten(v.title, 60) || '（无标题作品）'}</p>
+        <p class="sel-title">${escapeText(T.shorten(v.title, 60)) || '（无标题作品）'}</p>
         <div class="sel-meta"><span class="chip">${T.fmtDate(v.t)}</span><span class="chip">${v.cat}</span><span class="chip coral">该条无后台细粒度指标</span></div>
         <div class="diag-item bad"><span class="sign">!</span><span>抖音创作者后台的指标只回溯近两年，这条作品（${T.fmtDate(v.t)} 发布）接口未返回播放/完播等字段，无法做五维体检。可在榜单里挑一条有指标的作品。</span></div>
         <div class="sec-title">可用信息</div>
@@ -4483,7 +4750,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     const radarW = bodyW, radarH = Math.max(124, Math.min(140, Math.round(bodyW * 0.48)));
     body.innerHTML = `
       ${djSay(dg.good.length ? '这条有可复用的地方，也有明显卡点，往下看。' : '这条问题比较集中，先看卡点。')}
-      <p class="sel-title">${T.shorten(v.title, 62) || '（无标题作品）'}</p>
+      <p class="sel-title">${escapeText(T.shorten(v.title, 62)) || '（无标题作品）'}</p>
       <div class="sel-meta">
         <span class="chip ice">${T.fmtDate(v.t)}</span>
         <span class="chip">${v.cat}</span>
@@ -4495,9 +4762,9 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
       <div class="radar-legend"><span>— 本条作品</span><span>┈ 账号均值</span><span>${r.dims.some((x) => x.na) ? '灰点=该字段未返回，按均值补位' : ''}</span></div>
       <div class="mini-grid">
         <div class="mini"><div class="l">播放量</div><div class="v num">${T.fmtNum(v.view)}${cmpTag(v.view, T.median(T.statVideos.map((x) => x.view)))}</div></div>
-        <div class="mini"><div class="l">2 秒跳出 / 留存</div><div class="v num">${v.c2 == null ? '—' : T.fmtPct(v.c2)}${v.c2 == null ? '' : cmpTag(v.c2, T.median(T.statVideos.map((x) => x.c2)), true)}</div></div>
-        <div class="mini"><div class="l">5 秒完播</div><div class="v num">${T.fmtPct(v.c5)}${cmpTag(v.c5, T.median(T.statVideos.map((x) => x.c5)))}</div></div>
-        <div class="mini"><div class="l">整体完播</div><div class="v num">${T.fmtPct(v.comp)}${cmpTag(v.comp, T.median(T.statVideos.map((x) => x.comp)))}</div></div>
+        <div class="mini"><div class="l">2 秒跳出 / 留存</div><div class="v num">${v.c2 == null ? '—' : T.fmtPct(v.c2)}${v.c2 == null ? '' : cmpTag(v.c2, T.median(T.statVideos.map((x) => x.c2).filter(Number.isFinite)), true)}</div></div>
+        <div class="mini"><div class="l">5 秒完播</div><div class="v num">${T.fmtPct(v.c5)}${cmpTag(v.c5, T.median(T.statVideos.map((x) => x.c5).filter(Number.isFinite)))}</div></div>
+        <div class="mini"><div class="l">整体完播</div><div class="v num">${T.fmtPct(v.comp)}${cmpTag(v.comp, T.median(T.statVideos.map((x) => x.comp).filter(Number.isFinite)))}</div></div>
         <div class="mini"><div class="l">平均播放</div><div class="v num">${v.avg == null ? '—' : v.avg.toFixed(1) + 's'}</div></div>
         <div class="mini"><div class="l">综合互动率</div><div class="v num">${T.fmtPct(v.inter, 2)}</div></div>
         <div class="mini"><div class="l">每万播涨粉</div><div class="v num">${v.sub10k.toFixed(1)}</div></div>
@@ -4566,9 +4833,9 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
   }
 
   function cmpTag(val, med, lowerBetter) {
-    if (val == null || !med || !isFinite(med)) return '';
-    const better = lowerBetter ? val < med : val > med;
-    return `<i class="d">${better ? '高于均值' : '低于均值'}</i>`;
+    if (val == null || med == null || !isFinite(med)) return '';
+    const label = val === med ? '持平' : (lowerBetter ? val < med : val > med) ? '优于中位数' : '低于中位表现';
+    return `<i class="d">${label}</i>`;
   }
 
   function renderRank() {
@@ -4580,7 +4847,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
       const cls = v.id === S.selId ? ' class="sel"' : '';
       const na = (t) => (v.hasStat ? t : '<span class="na">—</span>');
       return `<tr data-id="${v.id}"${cls}>
-        <td class="tt" title="${(v.title || '').replace(/"/g, '')}">${T.shorten(v.title || '（无标题）', 34)}<span class="cat">${v.cat.split('/')[0]}</span></td>
+        <td class="tt" title="${escapeText(v.title)}">${escapeText(T.shorten(v.title || '（无标题）', 34))}<span class="cat">${v.cat.split('/')[0]}</span></td>
         <td>${T.fmtDate(v.t).slice(5)}</td>
         <td>${v.dur ? T.fmtDur(v.dur / 1000) : '图文'}</td>
         <td class="pl ${v.hasStat ? 'hl' : 'na'}">${v.hasStat ? `<div class="ibar" style="width:${Math.max(6, Math.round((v.view / maxView) * 100))}%"></div><span>${T.fmtNum(v.view)}</span>` : '—'}</td>
@@ -4614,7 +4881,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     const m = T.D.meta;
     const tags = ['全部', '近 7 天', '近 30 天', '近 90 天'];
     const statN = T.videos.filter((v) => v.hasStat).length;
-    $('#syncMeta').textContent = `更新 ${T.fmtDateTime(m.fetchedAt / 1000).slice(5)} · ${T.videos.length} 条 / 有指标 ${statN} · 样本 ${list.length}`;
+    $('#syncMeta').textContent = `统计截至 ${T.fmtDateTime(T.NOW).slice(5)} · ${T.videos.length} 条 / 有指标 ${statN} · 样本 ${list.length}`;
     $('#syncMeta').title = `演示数据生成于 ${T.fmtDateTime(m.fetchedAt / 1000)}｜示例账号｜粉丝 ${T.fmtFull(m.follower)}（虚构）｜共 ${T.videos.length} 条作品，其中 ${statN} 条带细粒度指标`;
     $('#syncMeta').parentElement.title = $('#syncMeta').title;
   }
@@ -4623,7 +4890,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
   function render() {
     const list = T.currentList();
     if (!list.length) {
-      $('#kpiCol').querySelectorAll('[data-val]').forEach((el) => (el.textContent = '0'));
+      renderKpi(list);
       $('#sideBody').innerHTML = '<div class="empty">当前筛选范围内没有带指标的作品，请切换时间范围或清空筛选</div>';
       renderStage(list); renderGene(list); renderRank(); renderMeta(list); syncSideCue();
       return;
@@ -4670,7 +4937,7 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     if (!list.length) { toast('没有可用样本，无法生成简报'); return; }
     curBrief = T.briefing(list);
     $('#briefMd').textContent = curBrief;
-    $('#briefMeta').textContent = `${list.length} 条样本 · ${T.fmtDateTime(T.D.meta.fetchedAt / 1000)} 数据`;
+    $('#briefMeta').textContent = `${list.length} 条样本 · ${T.fmtDateTime(T.NOW)} 数据`;
     openModal('#briefModal');
   }
 
@@ -4700,93 +4967,9 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
   }
 
   /* ---------------- CSV 补录 ---------------- */
-  const CSV_TPL = `title,date,view,c2,c5,comp,avg,like,cmt,fav,shr,sub,home,dur
-示例：我拿AI做了个表格,2026-11-20,12000,0.38,0.42,0.16,18.5,320,45,90,60,25,180,58`;
-  function openCsv() {
-    $('#csvMd').value = '把从创作者后台/第三方工具导出的 CSV 内容粘贴或用「选择文件」导入。\n必需列：title（标题）、date（发布日期）、view（播放量）。\n其余列可选：c2（2秒跳出率）、c5（5秒完播率）、comp（整体完播率）、avg（平均播放秒）、like/cmt/fav/shr/sub/home（赞/评/藏/转/涨粉/主页访问）、dur（秒）。\n\n表头模板：\n' + CSV_TPL;
-    openModal('#csvModal');
-  }
-
-  function normRate(x) {
-    const v = parseFloat(x || 0);
-    if (!isFinite(v)) return 0;
-    return v > 1.5 ? v / 100 : v;
-  }
-
-  function parseCSV(text) {
-    const lines = text.split(/\r?\n/).filter((l) => l.trim());
-    if (lines.length < 2) throw new Error('CSV 至少需要表头 + 1 行数据');
-    const split = (l) => l.split(/[,;\t]/).map((s) => s.trim().replace(/^"|"$/g, ''));
-    const head = split(lines[0]).map((h) => h.toLowerCase());
-    const pick = (row, keys) => {
-      for (const k of keys) {
-        const i = head.indexOf(k);
-        if (i >= 0 && row[i] !== undefined) return row[i];
-      }
-      return '';
-    };
-    const out = [];
-    lines.slice(1).forEach((l, idx) => {
-      const row = split(l);
-      const title = pick(row, ['title', '标题', 'desc', '文案']);
-      const dateStr = pick(row, ['date', '日期', '发布时间', 'time']);
-      const view = parseFloat(pick(row, ['view', '播放', '播放量', 'play']) || 0);
-      if (!title && !view) return;
-      const d = dateStr ? new Date(String(dateStr).replace(/-/g, '/')) : new Date();
-      const t = Math.round((isFinite(d.getTime()) ? d.getTime() : Date.now()) / 1000);
-      const durRaw = parseFloat(pick(row, ['dur', '时长', 'duration']) || 0);
-      const dur = durRaw > 1000 ? durRaw : durRaw * 1000;
-      out.push({
-        id: 'csv-' + t + '-' + idx,
-        t: t,
-        title: title || '（CSV 补录作品）',
-        desc: title || '',
-        dur: Math.round(dur),
-        type: dur ? 2 : 1,
-        st: 0,
-        view: view,
-        c2: normRate(pick(row, ['c2', '2s跳出', '跳出率'])),
-        c5: normRate(pick(row, ['c5', '5s完播', '5秒完播'])),
-        comp: normRate(pick(row, ['comp', '完播', '完播率'])),
-        avg: parseFloat(pick(row, ['avg', '平均播放', '平均播放时长']) || 0) || 0,
-        prop: 0,
-        like: parseFloat(pick(row, ['like', '点赞']) || 0) || 0,
-        cmt: parseFloat(pick(row, ['cmt', 'comment', '评论']) || 0) || 0,
-        fav: parseFloat(pick(row, ['fav', 'favorite', '收藏']) || 0) || 0,
-        shr: parseFloat(pick(row, ['shr', 'share', '转发']) || 0) || 0,
-        sub: parseFloat(pick(row, ['sub', '涨粉']) || 0) || 0,
-        unsub: 0,
-        home: parseFloat(pick(row, ['home', '主页访问']) || 0) || 0,
-        fan: 0, dis: 0, cover: '', stats: view > 0,
-        imported: true
-      });
-    });
-    return out;
-  }
-
-  function applyCSV(text) {
-    const rows = parseCSV(text);
-    if (!rows.length) throw new Error('没有解析到有效行');
-    rows.forEach((r) => {
-      r.cat = T.classify(r);
-      r.inter = r.view ? (r.like + r.cmt + r.fav + r.shr) / r.view : 0;
-      r.sub10k = r.view ? (r.sub / r.view) * 10000 : 0;
-      r.stay = 1 - r.c2;
-      r.hasStat = r.view > 0;
-      T.videos.unshift(r);
-    });
-    const stat = T.videos.filter((v) => v.hasStat);
-    Object.assign(T.base, {
-      view: stat.reduce((s, v) => s + v.view, 0),
-      c2: stat.reduce((s, v) => s + v.c2, 0) / Math.max(1, stat.length),
-      c5: stat.reduce((s, v) => s + v.c5, 0) / Math.max(1, stat.length),
-      comp: stat.reduce((s, v) => s + v.comp, 0) / Math.max(1, stat.length),
-      avg: stat.reduce((s, v) => s + v.avg, 0) / Math.max(1, stat.length),
-      interNr: stat.reduce((s, v) => s + v.like + v.cmt + v.fav + v.shr, 0) / Math.max(1, stat.reduce((s, v) => s + v.view, 0)),
-      sub10k: stat.reduce((s, v) => s + v.sub, 0) / Math.max(1, stat.reduce((s, v) => s + v.view, 0)) * 10000,
-      n: stat.length
-    });
-    S.selId = rows[0].id;
+  function applyCSV(rows) {
+    const added = T.importRows(rows);
+    S.selId = added[0].id;
     S.range = 'all';
     $$('#rangeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.range === 'all'));
     render();
@@ -4804,29 +4987,6 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
       btn.innerHTML = old;
       toast('演示版为静态快照，不连接任何创作者后台；想接自己的数据，用「CSV 补录」导入即可。');
     }, 700);
-  }
-
-  function applySync(rows) {
-    rows.forEach((r) => {
-      r.cat = T.classify(r);
-      r.inter = r.view ? (r.like + r.cmt + r.fav + r.shr) / r.view : 0;
-      r.sub10k = r.view ? (r.sub / r.view) * 10000 : 0;
-      r.stay = 1 - r.c2;
-      r.hasStat = r.view > 0;
-      T.videos.unshift(r);
-    });
-    const stat = T.videos.filter((v) => v.hasStat);
-    Object.assign(T.base, {
-      view: stat.reduce((s, v) => s + v.view, 0),
-      c2: stat.reduce((s, v) => s + v.c2, 0) / Math.max(1, stat.length),
-      c5: stat.reduce((s, v) => s + v.c5, 0) / Math.max(1, stat.length),
-      comp: stat.reduce((s, v) => s + v.comp, 0) / Math.max(1, stat.length),
-      avg: stat.reduce((s, v) => s + v.avg, 0) / Math.max(1, stat.length),
-      interNr: stat.reduce((s, v) => s + v.like + v.cmt + v.fav + v.shr, 0) / Math.max(1, stat.reduce((s, v) => s + v.view, 0)),
-      sub10k: stat.reduce((s, v) => s + v.sub, 0) / Math.max(1, stat.reduce((s, v) => s + v.view, 0)) * 10000,
-      n: stat.length
-    });
-    render();
   }
 
   /* ---------------- 纯静态汇总按钮（原始接口回溯说明） ---------------- */
@@ -4925,31 +5085,17 @@ window.DY_DATA={"meta":{"nickname":"示例账号 · 数据演示","uniqueId":"DE
     $('#downloadBtn').addEventListener('click', downloadBrief);
     $('#briefModal').addEventListener('click', (e) => { if (e.target.id === 'briefModal') closeModal('#briefModal'); });
 
-    $('#csvBtn').addEventListener('click', openCsv);
-    $('#csvClose').addEventListener('click', () => closeModal('#csvModal'));
-    $('#csvModal').addEventListener('click', (e) => { if (e.target.id === 'csvModal') closeModal('#csvModal'); });
-
-    let csvText = '';
-    $('#csvFile').addEventListener('change', (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      const rd = new FileReader();
-      rd.onload = () => { csvText = String(rd.result || ''); $('#csvMd').value = csvText.slice(0, 3000); toast('已读取文件：' + f.name); };
-      rd.readAsText(f, 'utf-8');
-    });
-
-    $('#csvDo').addEventListener('click', () => {
-      const text = ($('#csvMd').value || '').trim();
-      const body = csvText && csvText.length > text.length ? csvText : text;
-      if (!body) return toast('先粘贴 CSV 内容或选择文件');
-      try { applyCSV(body); closeModal('#csvModal'); } catch (err) { toast('CSV 解析失败：' + err.message); }
+    window.WarroomCSV.bindDialog({
+      toggle: (show) => show ? openModal('#csvModal') : closeModal('#csvModal'),
+      apply: applyCSV,
+      toast
     });
 
     $('#syncBtn').addEventListener('click', syncLatest);
     const sb = $('#sideBody'); if (sb) sb.addEventListener('scroll', syncSideCue, { passive: true });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeModal('#briefModal'); closeModal('#csvModal'); }
+      if (e.key === 'Escape') closeModal('#briefModal');
     });
 
     if (T.D.meta && T.D.meta.source) noteApi;

@@ -196,10 +196,10 @@
   <div class="sheet" style="width:min(760px,94vw)">
     <div class="sheet-head">
       <h3>导入本地 CSV 补录</h3>
-      <span class="meta">表头需含 title / date / view 等列，缺失列按 0 处理</span>
+      <span class="meta">必填 title / date / view，缺失的比率和平均时长不参与均值</span>
       <button class="x" id="csvClose">✕</button>
     </div>
-    <textarea class="md" id="csvMd" spellcheck="false" placeholder="在此粘贴 CSV 内容…"></textarea>
+    <textarea class="md" id="csvMd" spellcheck="false" placeholder="粘贴 CSV，日期按北京时间显示。时长 dur 填毫秒数或分:秒。"></textarea>
     <div class="sheet-foot">
       <span class="hint">示例：title,date,view,c2,c5,comp,avg,like,cmt,fav,shr,sub,home,dur</span>
       <input type="file" id="csvFile" accept=".csv,text/csv" style="font-size:11px;color:#9DACC2;max-width:210px">
@@ -212,6 +212,7 @@
 <script src="vendor/three.min.js"></script>
 <script src="data/app-data.js"></script>
 <script src="assets/app-core.js"></script>
+<script src="assets/csv-import.js"></script>
 <script src="assets/app-charts.js"></script>
 <script src="assets/app-stage.js"></script>
 <script src="assets/app-ui.js"></script>

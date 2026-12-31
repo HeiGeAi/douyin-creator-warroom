@@ -1,7 +1,9 @@
 /* 核心数据层：全部指标由演示数据字段在前端实时计算，无任何写死数值 */
 (function () {
   const D = window.DY_DATA;
-  const NOW = Math.round(D.meta.fetchedAt / 1000); // 抓取时刻，统一时点口径
+  const fetchedAt = Math.round(D.meta.fetchedAt / 1000); // 抓取时刻，统一时点口径
+  // Keep the original demo timestamp intact. Imported publications can extend the range.
+  let NOW = fetchedAt;
 
   // ---------- 工具 ----------
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -26,7 +28,10 @@
   }
   function fmtFull(n) { return Math.round(Number(n) || 0).toLocaleString('zh-CN'); }
   const isNum = (x) => x != null && isFinite(Number(x)) && Number(x) === Number(x);
-  const meanV = (list, k) => mean(list.filter((v) => isNum(v[k])), (v) => v[k]);
+  function meanV(list, k) {
+    const sample = list.filter((v) => isNum(v[k]));
+    return sample.length ? mean(sample, (v) => v[k]) : null;
+  }
   const cntV = (list, k) => list.filter((v) => isNum(v[k])).length;
   function fmtPct(x, d = 1) {
     if (!isNum(x)) return '—';
@@ -37,15 +42,12 @@
     const m = Math.floor(sec / 60), s = sec % 60;
     return m + ':' + String(s).padStart(2, '0');
   }
+  // Dates without an offset are imported at midnight in China. Display in the same zone.
   function fmtDate(t) {
-    const d = new Date((t || 0) * 1000);
-    const p = (x) => String(x).padStart(2, '0');
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    return fmtDateTime(t).slice(0, 10);
   }
   function fmtDateTime(t) {
-    const d = new Date((t || 0) * 1000);
-    const p = (x) => String(x).padStart(2, '0');
-    return fmtDate(t) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    return new Date(((Number(t) || 0) + 8 * 3600) * 1000).toISOString().slice(0, 16).replace('T', ' ');
   }
 
   // ---------- 题材自动聚类（基于标题+正文关键词打分） ----------
@@ -80,30 +82,50 @@
   const sub10k = (v) => (v.view > 0 ? (v.sub / v.view) * 10000 : 0);
   const stay2s = (v) => (isNum(v.c2) ? 1 - v.c2 : null); // 黄金2秒留存
 
-  const videos = D.videos.map((v) => Object.assign({}, v, {
+  const prepareVideo = (v) => Object.assign({}, v, {
     cat: classify(v),
     inter: interOf(v),
     sub10k: sub10k(v),
     stay: stay2s(v),
     hasStat: v.view > 0
-  }));
+  });
 
-  const statVideos = videos.filter((v) => v.hasStat);
-  const base = { // 账号全量基准（仅含有数据作品）
-    view: sum(statVideos, (v) => v.view),
-    c2: meanV(statVideos, 'c2'),
-    c5: meanV(statVideos, 'c5'),
-    comp: meanV(statVideos, 'comp'),
-    avg: meanV(statVideos, 'avg'),
-    c2n: cntV(statVideos, 'c2'), c5n: cntV(statVideos, 'c5'),
-    compn: cntV(statVideos, 'comp'), avgn: cntV(statVideos, 'avg'),
-    interNr: sum(statVideos, (v) => v.like + v.cmt + v.fav + v.shr) / Math.max(1, sum(statVideos, (v) => v.view)),
-    sub10k: sum(statVideos, (v) => v.sub) / Math.max(1, sum(statVideos, (v) => v.view)) * 10000,
-    like: sum(statVideos, (v) => v.like), cmt: sum(statVideos, (v) => v.cmt),
-    fav: sum(statVideos, (v) => v.fav), shr: sum(statVideos, (v) => v.shr),
-    sub: sum(statVideos, (v) => v.sub), home: sum(statVideos, (v) => v.home),
-    n: statVideos.length
-  };
+  const videos = D.videos.map(prepareVideo);
+  const statVideos = [];
+  const base = {};
+  function rebuildStats() {
+    statVideos.length = 0;
+    for (const v of videos) if (v.hasStat) statVideos.push(v);
+    const a = agg(statVideos);
+    Object.assign(base, {
+      n: a.n, view: a.views, c2: a.c2, c5: a.c5, comp: a.comp, avg: a.avg,
+      c2n: a.c2n, c5n: a.c5n, compn: a.compn, avgn: a.avgn,
+      interNr: a.inter, sub10k: a.sub10k, like: a.likes, cmt: a.cmts,
+      fav: a.favs, shr: a.shrs, sub: a.subs, home: a.home
+    });
+  }
+  rebuildStats();
+
+  function importRows(rows) {
+    const added = rows.map((row, i) => {
+      const video = {
+        ...row, id: 'csv-' + (videos.length + i), type: row.dur ? 2 : 1,
+        st: 0, prop: 0, unsub: 0, fan: 0, dis: 0, cover: '', stats: row.view > 0,
+        imported: true
+      };
+      for (const k of ['like', 'cmt', 'fav', 'shr', 'sub', 'home']) {
+        if (video[k] == null) video[k] = 0;
+      }
+      return prepareVideo(video);
+    });
+    // Keep the exported array identities and the file's original row order.
+    for (const v of added) if (Number.isFinite(v.t)) NOW = Math.max(NOW, v.t);
+    const all = added.concat(videos);
+    videos.length = 0;
+    for (const v of all) videos.push(v);
+    rebuildStats();
+    return added;
+  }
 
   const state = {
     range: '90', q: '', cat: '全部', view: 'A',
@@ -135,6 +157,7 @@
   function allMatched() { return videos.filter((v) => matches(v)); }
 
   function agg(list) {
+    const c2 = meanV(list, 'c2');
     const n = list.length;
     const views = sum(list, (v) => v.view);
     const likes = sum(list, (v) => v.like), cmts = sum(list, (v) => v.cmt),
@@ -142,14 +165,14 @@
     return {
       n, views, likes, cmts, favs, shrs, subs,
       home: sum(list, (v) => v.home),
-      c2: meanV(list, 'c2'), c5: meanV(list, 'c5'), comp: meanV(list, 'comp'),
-      avg: meanV(list, 'avg'), stay: 1 - meanV(list, 'c2'),
+      c2, c5: meanV(list, 'c5'), comp: meanV(list, 'comp'),
+      avg: meanV(list, 'avg'), stay: c2 == null ? null : 1 - c2,
       c2n: cntV(list, 'c2'), c5n: cntV(list, 'c5'), compn: cntV(list, 'comp'), avgn: cntV(list, 'avg'),
       durPlayed: list.filter((v) => v.dur > 0).length,
       inter: views ? (likes + cmts + favs + shrs) / views : 0,
       sub10k: views ? (subs / views) * 10000 : 0,
       medView: median(list.map((v) => v.view)),
-      maxView: list.length ? Math.max.apply(null, list.map((v) => v.view)) : 0,
+      maxView: list.reduce((m, v) => Math.max(m, v.view), 0),
       favRate: likes ? favs / likes : 0
     };
   }
@@ -178,7 +201,7 @@
       if (!buckets[b]) buckets[b] = [];
       buckets[b].push(v);
     });
-    const n = Math.max(1, Math.ceil(span / step));
+    const n = Math.max(1, Math.floor(span / step) + 1);
     const out = [];
     for (let i = 0; i < n; i++) {
       const g = buckets[i] || [];
@@ -198,7 +221,7 @@
     { name: '15-30s', min: 15, max: 30 },
     { name: '30-60s', min: 30, max: 60 },
     { name: '60-120s', min: 60, max: 120 },
-    { name: '>120s', min: 120, max: 1e9 }
+    { name: '>120s', min: 120, max: Infinity }
   ];
 
   function groupStats(list, keyFn, keys) {
@@ -228,7 +251,7 @@
 
   function byDur(list) {
     return DUR_BUCKETS.map((b) => {
-      const g = list.filter((v) => v.dur > 0 && v.dur / 1000 >= b.min && (v.dur / 1000 < b.max || (b.max === 1e9 && v.dur / 1000 >= 120)));
+      const g = list.filter((v) => v.dur / 1000 > b.min && v.dur / 1000 <= b.max);
       const a = agg(g);
       return { key: b.name, n: g.length, comp: a.comp, sub10k: a.sub10k, c5: a.c5, c2: a.c2, view: a.views, inter: a.inter };
     });
@@ -254,7 +277,7 @@
     });
     return {
       dims: [
-        dim('黄金2秒留存', v.stay, base.c2 ? 1 - base.c2 : 0, p90.stay),
+        dim('黄金2秒留存', v.stay, isNum(base.c2) ? 1 - base.c2 : 0, p90.stay),
         dim('5秒钩子力', v.c5, base.c5, p90.c5),
         dim('完整完播', v.comp, base.comp, p90.comp),
         dim('互动粘性', v.inter, base.interNr, p90.inter),
@@ -291,17 +314,17 @@
   function strategy(list) {
     const a = agg(list);
     const cats = byCat(list).filter((c) => c.n >= 3);
-    const durs = byDur(list).filter((d) => d.n >= 3);
+    const durs = byDur(list).filter((d) => d.n >= 3 && isNum(d.comp));
     const conclusions = [];
 
     if (cats.length) {
       const best = cats.slice().sort((x, y) => y.sub10k - x.sub10k)[0];
-      const bestComp = cats.slice().sort((x, y) => y.comp - x.comp)[0];
+      const bestComp = cats.filter((c) => isNum(c.comp)).sort((x, y) => y.comp - x.comp)[0];
       conclusions.push({
         t: `${best.key} 是涨粉效率最高的题材`,
         d: `${best.n} 条样本，每万播涨粉 ${best.sub10k.toFixed(1)} 人，是区间均值 ${a.sub10k.toFixed(1)} 人的 ${(best.sub10k / (a.sub10k || 1)).toFixed(1)} 倍；同题材平均 5 秒完播 ${fmtPct(best.c5)}、完播 ${fmtPct(best.comp)}。选题预算应该往这里压。`
       });
-      if (bestComp.key !== best.key) conclusions.push({
+      if (bestComp && bestComp.key !== best.key) conclusions.push({
         t: `${bestComp.key} 的完播最稳（${fmtPct(bestComp.comp)}）`,
         d: `${bestComp.n} 条样本，2 秒跳出 ${fmtPct(bestComp.c2)}、5 秒完播 ${fmtPct(bestComp.c5)}；但每万播只涨 ${bestComp.sub10k.toFixed(1)} 人——它是留人型，不是涨粉型，适合做承接与信任，不适合当拉新主力。`
       });
@@ -314,27 +337,29 @@
       });
     }
     // 2 秒跳出偏高的共性
-    const highBounce = list.filter((v) => v.c2 >= pctile(list.map((x) => x.c2), 0.75));
-    const lowBounce = list.filter((v) => v.c2 <= pctile(list.map((x) => x.c2), 0.25));
+    const bounce = list.filter((v) => isNum(v.c2));
+    const rates = bounce.map((v) => v.c2);
+    const high = pctile(rates, 0.75), low = pctile(rates, 0.25);
+    const highBounce = bounce.filter((v) => v.c2 >= high);
+    const lowBounce = bounce.filter((v) => v.c2 <= low);
     if (highBounce.length >= 3) {
       const hc = byCat(highBounce).sort((x, y) => y.n - x.n)[0];
       const hd = byDur(highBounce).filter((d) => d.n >= 2).sort((x, y) => y.n - x.n)[0];
       conclusions.push({
         t: `2 秒跳出最高的那一批，问题集中在 ${
           [hc ? hc.key : '', hd ? hd.key : ''].filter(Boolean).join(' / ') || '开头节奏'}`,
-        d: `跳出最高的 ${highBounce.length} 条（c2 均值 ${fmtPct(meano(highBounce, 'c2'))}）对比最低的 ${lowBounce.length} 条（${fmtPct(meano(lowBounce, 'c2'))}），差距 ${fmtPct(meano(highBounce, 'c2') - meano(lowBounce, 'c2'))}。共性不是题材，是前 2 秒没给结论：高跳出组 5 秒完播仅 ${fmtPct(meano(highBounce, 'c5'))}。`
+        d: `跳出最高的 ${highBounce.length} 条（c2 均值 ${fmtPct(meanV(highBounce, 'c2'))}）对比最低的 ${lowBounce.length} 条（${fmtPct(meanV(lowBounce, 'c2'))}），差距 ${fmtPct(meanV(highBounce, 'c2') - meanV(lowBounce, 'c2'))}。共性不是题材，是前 2 秒没给结论：高跳出组 5 秒完播仅 ${fmtPct(meanV(highBounce, 'c5'))}。`
       });
     }
     return { conclusions: conclusions.slice(0, 3), cats, durs, a };
   }
-  function meano(list, k) { const g = list.filter((v) => isNum(v[k])); return g.length ? sum(g, (v) => v[k]) / g.length : 0; }
 
   function topics(list) {
     const a = agg(list);
     const cats = byCat(list).filter((c) => c.n >= 3);
     const top = list.slice().sort((x, y) => y.view - x.view).slice(0, 5);
     const bestCat = cats.slice().sort((x, y) => y.sub10k - x.sub10k)[0];
-    const bestDur = byDur(list).filter((d) => d.n >= 2).sort((x, y) => y.comp - x.comp)[0];
+    const bestDur = byDur(list).filter((d) => d.n >= 2 && isNum(d.comp)).sort((x, y) => y.comp - x.comp)[0];
     const out = [];
     if (bestCat) out.push({
       t: `沿「${bestCat.key}」做 1 条带实测数据的硬核款`,
@@ -352,36 +377,43 @@
     const hooks = [
       `「先说结论：${a.sub10k.toFixed(1)} 人/万播，这是我这批片子的涨粉效率，问题出在前 2 秒。」——用真实数据自曝开场`,
       `「这条我重发了 3 次，第 3 次才跑起来，原因就一个。」——制造缺口，2 秒内给悬念但不给答案`,
-      `「别学我这条，${fmtPct(a.c2)} 的人 2 秒就划走了。」——反面教材式开场，最适合你 ${fmtPct(a.c2)} 的平均跳出`
     ];
+    if (isNum(a.c2)) hooks.push(`「别学我这条，${fmtPct(a.c2)} 的人 2 秒就划走了。」——反面教材式开场，最适合你 ${fmtPct(a.c2)} 的平均跳出`);
     return { topics: out, hooks, a };
   }
 
   function shorten(s, n) { s = s || ''; return s.length > n ? s.slice(0, n) + '…' : s; }
 
   // ---------- 复盘简报 ----------
+  function compareMetric(value, reference, lowerBetter = false) {
+    if (!isNum(value) || !isNum(reference)) return '暂无数据';
+    if (value === reference) return '持平';
+    return (lowerBetter ? value < reference : value > reference) ? '优于基准' : '劣于基准';
+  }
+
   function briefing(list) {
     const a = agg(list);
     const top3 = list.slice().sort((x, y) => y.view - x.view).slice(0, 3);
-    const bottom2 = list.filter((v) => v.view >= 300).slice().sort((x, y) => x.comp - y.comp).slice(0, 2);
+    const bottom2 = list.filter((v) => v.view >= 300 && isNum(v.comp)).slice().sort((x, y) => x.comp - y.comp).slice(0, 2);
     const st = strategy(list);
     const tp = topics(list);
     const rangeName = { all: '全部历史', 7: '近 7 天', 30: '近 30 天', 90: '近 90 天' }[state.range];
     const lines = [];
     lines.push(`# 抖音创作者作战室 · 数据参谋复盘（${rangeName}）`);
     lines.push('');
-    lines.push(`> 数据源：脱敏合成演示数据集（非真实账号） · 生成于 ${fmtDateTime(D.meta.fetchedAt / 1000)} · 统计范围 ${a.n} 条有数据作品${state.q ? ` · 关键词「${state.q}」` : ''}${state.cat !== '全部' ? ` · 题材「${state.cat}」` : ''}`);
+    const source = videos.some((v) => v.imported) ? '演示数据和本地补录' : '脱敏合成演示数据集（非真实账号）';
+    lines.push(`> 数据源：${source} · 统计截至 ${fmtDateTime(NOW)} · 统计范围 ${a.n} 条有数据作品${state.q ? ` · 关键词「${state.q}」` : ''}${state.cat !== '全部' ? ` · 题材「${state.cat}」` : ''}`);
     lines.push('');
     lines.push('## 一、核心数据总览');
     lines.push('');
     lines.push('| 指标 | 数值 | 账号全量基准 | 判断 |');
     lines.push('| --- | --- | --- | --- |');
-    lines.push(`| 总播放量 | ${fmtFull(a.views)} | ${fmtFull(base.view)} | ${a.views >= base.view ? '高于全量累计' : '低于全量累计'} |`);
-    lines.push(`| 平均 2 秒跳出率 | ${fmtPct(a.c2)} | ${fmtPct(base.c2)} | ${a.c2 <= base.c2 ? '优于基准' : '劣于基准'} |`);
-    lines.push(`| 平均 5 秒完播率 | ${fmtPct(a.c5)} | ${fmtPct(base.c5)} | ${a.c5 >= base.c5 ? '优于基准' : '劣于基准'} |`);
-    lines.push(`| 平均整体完播率 | ${fmtPct(a.comp)} | ${fmtPct(base.comp)} | ${a.comp >= base.comp ? '优于基准' : '劣于基准'} |`);
-    lines.push(`| 综合互动率 | ${fmtPct(a.inter, 2)} | ${fmtPct(base.interNr, 2)} | ${a.inter >= base.interNr ? '优于基准' : '劣于基准'} |`);
-    lines.push(`| 每万播涨粉 | ${a.sub10k.toFixed(1)} 人 | ${base.sub10k.toFixed(1)} 人 | ${a.sub10k >= base.sub10k ? '优于基准' : '劣于基准'} |`);
+    lines.push(`| 总播放量 | ${fmtFull(a.views)} | ${fmtFull(base.view)} | ${a.views === base.view ? '持平' : a.views > base.view ? '高于全量累计' : '低于全量累计'} |`);
+    lines.push(`| 平均 2 秒跳出率 | ${fmtPct(a.c2)} | ${fmtPct(base.c2)} | ${compareMetric(a.c2, base.c2, true)} |`);
+    lines.push(`| 平均 5 秒完播率 | ${fmtPct(a.c5)} | ${fmtPct(base.c5)} | ${compareMetric(a.c5, base.c5)} |`);
+    lines.push(`| 平均整体完播率 | ${fmtPct(a.comp)} | ${fmtPct(base.comp)} | ${compareMetric(a.comp, base.comp)} |`);
+    lines.push(`| 综合互动率 | ${fmtPct(a.inter, 2)} | ${fmtPct(base.interNr, 2)} | ${compareMetric(a.inter, base.interNr)} |`);
+    lines.push(`| 每万播涨粉 | ${a.sub10k.toFixed(1)} 人 | ${base.sub10k.toFixed(1)} 人 | ${compareMetric(a.sub10k, base.sub10k)} |`);
     lines.push(`| 区间涨粉 / 掉粉 | ${fmtFull(a.subs)} / ${fmtFull(sum(list, (v) => v.unsub))} | — | 净增 ${fmtFull(a.subs - sum(list, (v) => v.unsub))} |`);
     lines.push(`| 主页访问 | ${fmtFull(a.home)} | — | 每万播带来 ${(a.home / Math.max(1, a.views) * 10000).toFixed(1)} 次主页访问 |`);
     lines.push('');
@@ -391,7 +423,7 @@
       lines.push(`### ${i + 1}. 《${shorten(v.title, 40)}》`);
       lines.push(`- 播放 ${fmtFull(v.view)}｜2 秒跳出 ${fmtPct(v.c2)}｜5 秒完播 ${fmtPct(v.c5)}｜完播 ${fmtPct(v.comp)}｜平均播放 ${isNum(v.avg) ? v.avg.toFixed(1) : '—'} 秒`);
       lines.push(`- 互动：赞 ${fmtFull(v.like)}｜评 ${fmtFull(v.cmt)}｜藏 ${fmtFull(v.fav)}｜转 ${fmtFull(v.shr)}｜综合互动率 ${fmtPct(v.inter, 2)}｜涨粉 ${v.sub}｜主页访问 ${fmtFull(v.home)}`);
-      lines.push(`- 可复用点：${v.c5 >= base.c5 ? '5 秒钩子高于均值，' : ''}${v.fav / Math.max(1, v.like) >= 0.25 ? '收藏/赞高，属于可回看干货，' : ''}${v.inter >= base.interNr ? '互动密度高于均值，' : ''}题材落在「${v.cat}」。`);
+      lines.push(`- 可复用点：${isNum(v.c5) && isNum(base.c5) && v.c5 > base.c5 ? '5 秒钩子高于均值，' : ''}${v.fav / Math.max(1, v.like) >= 0.25 ? '收藏/赞高，属于可回看干货，' : ''}${v.inter > base.interNr ? '互动密度高于均值，' : ''}题材落在「${v.cat}」。`);
       lines.push('');
     });
     lines.push('## 三、Bottom2 低留存急救');
@@ -410,12 +442,12 @@
     tp.hooks.forEach((h) => lines.push(`- ${h}`));
     lines.push('');
     lines.push('---');
-    lines.push(`口径说明：字段口径对齐平台创作者后台指标（view_count / bounce_rate_2s / completion_rate_5s / completion_rate / avg_view_second / like_count / comment_count / favorite_count / share_count / subscribe_count / homepage_visit_count）；本页数值均为脱敏合成演示数据，不代表任何真实账号。综合互动率与每万播涨粉为前端按区间汇总计算。`);
+    lines.push(`口径说明：字段口径对齐平台创作者后台指标（view_count / bounce_rate_2s / completion_rate_5s / completion_rate / avg_view_second / like_count / comment_count / favorite_count / share_count / subscribe_count / homepage_visit_count）；示例数据均为合成，CSV 补录仅在本机参与统计。综合互动率与每万播涨粉为前端按区间汇总计算。`);
     return lines.join('\n');
   }
 
   window.T = {
-    D, NOW, videos, statVideos, base, state,
+    D, get NOW() { return NOW; }, videos, statVideos, base, state, importRows,
     CATS, CAT_ORDER, classify,
     rangeWindow, currentList, prevList, allMatched, agg, byCat, byDur, groupStats, bucketSeries,
     DUR_BUCKETS, radarScores, diagnose, strategy, topics, briefing,

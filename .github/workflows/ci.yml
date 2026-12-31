@@ -15,7 +15,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Check CSV parsing and derived metrics
+        run: TZ=UTC node --test tests/*.test.cjs
       - name: Run repository checks
         run: python3 tools/validate_repo.py
       - name: Verify single-file packer runs cleanly
-        run: python3 tools/pack_public.py
+        run: |
+          python3 tools/pack_public.py
+          git diff --exit-code -- "*.html"

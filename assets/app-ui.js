@@ -5,6 +5,9 @@
   const $$ = (s, el) => Array.prototype.slice.call((el || document).querySelectorAll(s));
   const byId = (id) => T.videos.filter((v) => v.id === id)[0];
 
+  const escapeText = (value) => String(value || '').replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
   let stageReady = false;
   let stageFail = false;
   let curBrief = '';
@@ -57,14 +60,26 @@
     const prev = S.range === 'all' ? null : T.prevList();
     const ref = prev && prev.length ? T.agg(prev) : baseAgg();
     const refLabel = prev && prev.length ? '较上期' : '较账号均值';
-    const from = list.length ? Math.min.apply(null, list.map((v) => v.t)) : T.NOW - 90 * 86400;
+    const from = list.length ? list.reduce((first, v) => Math.min(first, v.t), T.NOW) : T.NOW - 90 * 86400;
 
     KPIS.forEach((d) => {
       const card = $('.kpi[data-k="' + d.k + '"]');
-      const cur = a[d.k], rv = ref[d.k] || 0;
+      const cur = a[d.k], rv = ref[d.k];
+      if (cur == null || rv == null) {
+        $('[data-val]', card).textContent = d.f(cur);
+        const badge = $('[data-badge]', card), delta = $('[data-delta]', card);
+        badge.className = 'badge mid';
+        badge.textContent = cur == null ? '暂无数据' : '无基准';
+        delta.className = 'delta flat';
+        delta.textContent = '—';
+        $('[data-spark]', card).textContent = '';
+        const cal = $('.cal', card);
+        if (cal) cal.textContent = d.cal + ' · 有效 ' + a[d.k + 'n'] + '/' + list.length + ' 条';
+        return;
+      }
       animateNum($('[data-val]', card), d.k, cur, d.f);
 
-      const rel = rv ? (cur - rv) / Math.abs(rv) : 0;
+      const rel = rv ? (cur - rv) / Math.abs(rv) : Math.sign(cur);
       const improved = d.better === 'up' ? rel > 0 : rel < 0;
       const flat = Math.abs(rel) < 0.03;
       const isPct = d.k !== 'views' && d.k !== 'sub10k';
@@ -132,7 +147,9 @@
       const st = funnelStats(a);
       m.innerHTML = `<b class="num">${T.fmtPct(st.drop)}</b><div class="lb">最深断层 · ${st.layers[Math.max(0, st.worst - 1)].name} → ${st.layers[st.worst].name}</div>`;
     } else {
-      const n = list.filter((v) => v.c5 >= T.median(list.map((x) => x.c5)) && v.inter >= T.median(list.map((x) => x.inter))).length;
+      const valid = list.filter((v) => v.c5 != null);
+      const medC5 = T.median(valid.map((v) => v.c5)), medInter = T.median(valid.map((v) => v.inter));
+      const n = valid.filter((v) => v.c5 >= medC5 && v.inter >= medInter).length;
       m.innerHTML = `<b class="num">${n}</b><div class="lb">高完播高互动作品 · 共 ${list.length} 条</div>`;
     }
   }
@@ -148,6 +165,7 @@
     ];
     let worst = 1, drop = -1;
     for (let i = 0; i < layers.length - 1; i++) {
+      if (layers[i].val == null || layers[i + 1].val == null) continue;
       const d = 1 - layers[i + 1].val / (layers[i].val || 1e-9);
       if (d > drop) { drop = d; worst = i + 1; }
     }
@@ -353,9 +371,9 @@
     const v = byId(id);
     if (!v) { tip.classList.remove('show'); return; }
     tip.innerHTML = `
-      <h4>${T.shorten(v.title, 42)}</h4>
+      <h4>${escapeText(T.shorten(v.title, 42))}</h4>
       <div class="row"><span>播放</span><b>${v.view ? T.fmtFull(v.view) : '—'}</b></div>
-      <div class="row"><span>5s 完播 / 完播</span><b>${v.c5 ? T.fmtPct(v.c5) + ' / ' + T.fmtPct(v.comp) : '—'}</b></div>
+      <div class="row"><span>5s 完播 / 完播</span><b>${T.fmtPct(v.c5) + ' / ' + T.fmtPct(v.comp)}</b></div>
       <div class="row"><span>互动率 / 涨粉</span><b>${v.inter ? T.fmtPct(v.inter, 2) : '—'} / ${v.sub}</b></div>
       <div class="row"><span>${T.fmtDate(v.t)} · ${v.dur ? T.fmtDur(v.dur / 1000) : '图文'}</span><b>${v.cat}</b></div>`;
     tip.style.left = p.x + 'px';
@@ -380,7 +398,7 @@
     if (!v.hasStat) {
       body.innerHTML = `
         ${djSay('这条作品后台只留了点赞评论这些粗指标，我看不到完播，先别拿它做判断。')}
-        <p class="sel-title">${T.shorten(v.title, 60) || '（无标题作品）'}</p>
+        <p class="sel-title">${escapeText(T.shorten(v.title, 60)) || '（无标题作品）'}</p>
         <div class="sel-meta"><span class="chip">${T.fmtDate(v.t)}</span><span class="chip">${v.cat}</span><span class="chip coral">该条无后台细粒度指标</span></div>
         <div class="diag-item bad"><span class="sign">!</span><span>抖音创作者后台的指标只回溯近两年，这条作品（${T.fmtDate(v.t)} 发布）接口未返回播放/完播等字段，无法做五维体检。可在榜单里挑一条有指标的作品。</span></div>
         <div class="sec-title">可用信息</div>
@@ -399,7 +417,7 @@
     const radarW = bodyW, radarH = Math.max(124, Math.min(140, Math.round(bodyW * 0.48)));
     body.innerHTML = `
       ${djSay(dg.good.length ? '这条有可复用的地方，也有明显卡点，往下看。' : '这条问题比较集中，先看卡点。')}
-      <p class="sel-title">${T.shorten(v.title, 62) || '（无标题作品）'}</p>
+      <p class="sel-title">${escapeText(T.shorten(v.title, 62)) || '（无标题作品）'}</p>
       <div class="sel-meta">
         <span class="chip ice">${T.fmtDate(v.t)}</span>
         <span class="chip">${v.cat}</span>
@@ -411,9 +429,9 @@
       <div class="radar-legend"><span>— 本条作品</span><span>┈ 账号均值</span><span>${r.dims.some((x) => x.na) ? '灰点=该字段未返回，按均值补位' : ''}</span></div>
       <div class="mini-grid">
         <div class="mini"><div class="l">播放量</div><div class="v num">${T.fmtNum(v.view)}${cmpTag(v.view, T.median(T.statVideos.map((x) => x.view)))}</div></div>
-        <div class="mini"><div class="l">2 秒跳出 / 留存</div><div class="v num">${v.c2 == null ? '—' : T.fmtPct(v.c2)}${v.c2 == null ? '' : cmpTag(v.c2, T.median(T.statVideos.map((x) => x.c2)), true)}</div></div>
-        <div class="mini"><div class="l">5 秒完播</div><div class="v num">${T.fmtPct(v.c5)}${cmpTag(v.c5, T.median(T.statVideos.map((x) => x.c5)))}</div></div>
-        <div class="mini"><div class="l">整体完播</div><div class="v num">${T.fmtPct(v.comp)}${cmpTag(v.comp, T.median(T.statVideos.map((x) => x.comp)))}</div></div>
+        <div class="mini"><div class="l">2 秒跳出 / 留存</div><div class="v num">${v.c2 == null ? '—' : T.fmtPct(v.c2)}${v.c2 == null ? '' : cmpTag(v.c2, T.median(T.statVideos.map((x) => x.c2).filter(Number.isFinite)), true)}</div></div>
+        <div class="mini"><div class="l">5 秒完播</div><div class="v num">${T.fmtPct(v.c5)}${cmpTag(v.c5, T.median(T.statVideos.map((x) => x.c5).filter(Number.isFinite)))}</div></div>
+        <div class="mini"><div class="l">整体完播</div><div class="v num">${T.fmtPct(v.comp)}${cmpTag(v.comp, T.median(T.statVideos.map((x) => x.comp).filter(Number.isFinite)))}</div></div>
         <div class="mini"><div class="l">平均播放</div><div class="v num">${v.avg == null ? '—' : v.avg.toFixed(1) + 's'}</div></div>
         <div class="mini"><div class="l">综合互动率</div><div class="v num">${T.fmtPct(v.inter, 2)}</div></div>
         <div class="mini"><div class="l">每万播涨粉</div><div class="v num">${v.sub10k.toFixed(1)}</div></div>
@@ -482,9 +500,9 @@
   }
 
   function cmpTag(val, med, lowerBetter) {
-    if (val == null || !med || !isFinite(med)) return '';
-    const better = lowerBetter ? val < med : val > med;
-    return `<i class="d">${better ? '高于均值' : '低于均值'}</i>`;
+    if (val == null || med == null || !isFinite(med)) return '';
+    const label = val === med ? '持平' : (lowerBetter ? val < med : val > med) ? '优于中位数' : '低于中位表现';
+    return `<i class="d">${label}</i>`;
   }
 
   function renderRank() {
@@ -496,7 +514,7 @@
       const cls = v.id === S.selId ? ' class="sel"' : '';
       const na = (t) => (v.hasStat ? t : '<span class="na">—</span>');
       return `<tr data-id="${v.id}"${cls}>
-        <td class="tt" title="${(v.title || '').replace(/"/g, '')}">${T.shorten(v.title || '（无标题）', 34)}<span class="cat">${v.cat.split('/')[0]}</span></td>
+        <td class="tt" title="${escapeText(v.title)}">${escapeText(T.shorten(v.title || '（无标题）', 34))}<span class="cat">${v.cat.split('/')[0]}</span></td>
         <td>${T.fmtDate(v.t).slice(5)}</td>
         <td>${v.dur ? T.fmtDur(v.dur / 1000) : '图文'}</td>
         <td class="pl ${v.hasStat ? 'hl' : 'na'}">${v.hasStat ? `<div class="ibar" style="width:${Math.max(6, Math.round((v.view / maxView) * 100))}%"></div><span>${T.fmtNum(v.view)}</span>` : '—'}</td>
@@ -530,7 +548,7 @@
     const m = T.D.meta;
     const tags = ['全部', '近 7 天', '近 30 天', '近 90 天'];
     const statN = T.videos.filter((v) => v.hasStat).length;
-    $('#syncMeta').textContent = `更新 ${T.fmtDateTime(m.fetchedAt / 1000).slice(5)} · ${T.videos.length} 条 / 有指标 ${statN} · 样本 ${list.length}`;
+    $('#syncMeta').textContent = `统计截至 ${T.fmtDateTime(T.NOW).slice(5)} · ${T.videos.length} 条 / 有指标 ${statN} · 样本 ${list.length}`;
     $('#syncMeta').title = `演示数据生成于 ${T.fmtDateTime(m.fetchedAt / 1000)}｜示例账号｜粉丝 ${T.fmtFull(m.follower)}（虚构）｜共 ${T.videos.length} 条作品，其中 ${statN} 条带细粒度指标`;
     $('#syncMeta').parentElement.title = $('#syncMeta').title;
   }
@@ -539,7 +557,7 @@
   function render() {
     const list = T.currentList();
     if (!list.length) {
-      $('#kpiCol').querySelectorAll('[data-val]').forEach((el) => (el.textContent = '0'));
+      renderKpi(list);
       $('#sideBody').innerHTML = '<div class="empty">当前筛选范围内没有带指标的作品，请切换时间范围或清空筛选</div>';
       renderStage(list); renderGene(list); renderRank(); renderMeta(list); syncSideCue();
       return;
@@ -586,7 +604,7 @@
     if (!list.length) { toast('没有可用样本，无法生成简报'); return; }
     curBrief = T.briefing(list);
     $('#briefMd').textContent = curBrief;
-    $('#briefMeta').textContent = `${list.length} 条样本 · ${T.fmtDateTime(T.D.meta.fetchedAt / 1000)} 数据`;
+    $('#briefMeta').textContent = `${list.length} 条样本 · ${T.fmtDateTime(T.NOW)} 数据`;
     openModal('#briefModal');
   }
 
@@ -616,93 +634,9 @@
   }
 
   /* ---------------- CSV 补录 ---------------- */
-  const CSV_TPL = `title,date,view,c2,c5,comp,avg,like,cmt,fav,shr,sub,home,dur
-示例：我拿AI做了个表格,2026-11-20,12000,0.38,0.42,0.16,18.5,320,45,90,60,25,180,58`;
-  function openCsv() {
-    $('#csvMd').value = '把从创作者后台/第三方工具导出的 CSV 内容粘贴或用「选择文件」导入。\n必需列：title（标题）、date（发布日期）、view（播放量）。\n其余列可选：c2（2秒跳出率）、c5（5秒完播率）、comp（整体完播率）、avg（平均播放秒）、like/cmt/fav/shr/sub/home（赞/评/藏/转/涨粉/主页访问）、dur（秒）。\n\n表头模板：\n' + CSV_TPL;
-    openModal('#csvModal');
-  }
-
-  function normRate(x) {
-    const v = parseFloat(x || 0);
-    if (!isFinite(v)) return 0;
-    return v > 1.5 ? v / 100 : v;
-  }
-
-  function parseCSV(text) {
-    const lines = text.split(/\r?\n/).filter((l) => l.trim());
-    if (lines.length < 2) throw new Error('CSV 至少需要表头 + 1 行数据');
-    const split = (l) => l.split(/[,;\t]/).map((s) => s.trim().replace(/^"|"$/g, ''));
-    const head = split(lines[0]).map((h) => h.toLowerCase());
-    const pick = (row, keys) => {
-      for (const k of keys) {
-        const i = head.indexOf(k);
-        if (i >= 0 && row[i] !== undefined) return row[i];
-      }
-      return '';
-    };
-    const out = [];
-    lines.slice(1).forEach((l, idx) => {
-      const row = split(l);
-      const title = pick(row, ['title', '标题', 'desc', '文案']);
-      const dateStr = pick(row, ['date', '日期', '发布时间', 'time']);
-      const view = parseFloat(pick(row, ['view', '播放', '播放量', 'play']) || 0);
-      if (!title && !view) return;
-      const d = dateStr ? new Date(String(dateStr).replace(/-/g, '/')) : new Date();
-      const t = Math.round((isFinite(d.getTime()) ? d.getTime() : Date.now()) / 1000);
-      const durRaw = parseFloat(pick(row, ['dur', '时长', 'duration']) || 0);
-      const dur = durRaw > 1000 ? durRaw : durRaw * 1000;
-      out.push({
-        id: 'csv-' + t + '-' + idx,
-        t: t,
-        title: title || '（CSV 补录作品）',
-        desc: title || '',
-        dur: Math.round(dur),
-        type: dur ? 2 : 1,
-        st: 0,
-        view: view,
-        c2: normRate(pick(row, ['c2', '2s跳出', '跳出率'])),
-        c5: normRate(pick(row, ['c5', '5s完播', '5秒完播'])),
-        comp: normRate(pick(row, ['comp', '完播', '完播率'])),
-        avg: parseFloat(pick(row, ['avg', '平均播放', '平均播放时长']) || 0) || 0,
-        prop: 0,
-        like: parseFloat(pick(row, ['like', '点赞']) || 0) || 0,
-        cmt: parseFloat(pick(row, ['cmt', 'comment', '评论']) || 0) || 0,
-        fav: parseFloat(pick(row, ['fav', 'favorite', '收藏']) || 0) || 0,
-        shr: parseFloat(pick(row, ['shr', 'share', '转发']) || 0) || 0,
-        sub: parseFloat(pick(row, ['sub', '涨粉']) || 0) || 0,
-        unsub: 0,
-        home: parseFloat(pick(row, ['home', '主页访问']) || 0) || 0,
-        fan: 0, dis: 0, cover: '', stats: view > 0,
-        imported: true
-      });
-    });
-    return out;
-  }
-
-  function applyCSV(text) {
-    const rows = parseCSV(text);
-    if (!rows.length) throw new Error('没有解析到有效行');
-    rows.forEach((r) => {
-      r.cat = T.classify(r);
-      r.inter = r.view ? (r.like + r.cmt + r.fav + r.shr) / r.view : 0;
-      r.sub10k = r.view ? (r.sub / r.view) * 10000 : 0;
-      r.stay = 1 - r.c2;
-      r.hasStat = r.view > 0;
-      T.videos.unshift(r);
-    });
-    const stat = T.videos.filter((v) => v.hasStat);
-    Object.assign(T.base, {
-      view: stat.reduce((s, v) => s + v.view, 0),
-      c2: stat.reduce((s, v) => s + v.c2, 0) / Math.max(1, stat.length),
-      c5: stat.reduce((s, v) => s + v.c5, 0) / Math.max(1, stat.length),
-      comp: stat.reduce((s, v) => s + v.comp, 0) / Math.max(1, stat.length),
-      avg: stat.reduce((s, v) => s + v.avg, 0) / Math.max(1, stat.length),
-      interNr: stat.reduce((s, v) => s + v.like + v.cmt + v.fav + v.shr, 0) / Math.max(1, stat.reduce((s, v) => s + v.view, 0)),
-      sub10k: stat.reduce((s, v) => s + v.sub, 0) / Math.max(1, stat.reduce((s, v) => s + v.view, 0)) * 10000,
-      n: stat.length
-    });
-    S.selId = rows[0].id;
+  function applyCSV(rows) {
+    const added = T.importRows(rows);
+    S.selId = added[0].id;
     S.range = 'all';
     $$('#rangeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.range === 'all'));
     render();
@@ -720,29 +654,6 @@
       btn.innerHTML = old;
       toast('演示版为静态快照，不连接任何创作者后台；想接自己的数据，用「CSV 补录」导入即可。');
     }, 700);
-  }
-
-  function applySync(rows) {
-    rows.forEach((r) => {
-      r.cat = T.classify(r);
-      r.inter = r.view ? (r.like + r.cmt + r.fav + r.shr) / r.view : 0;
-      r.sub10k = r.view ? (r.sub / r.view) * 10000 : 0;
-      r.stay = 1 - r.c2;
-      r.hasStat = r.view > 0;
-      T.videos.unshift(r);
-    });
-    const stat = T.videos.filter((v) => v.hasStat);
-    Object.assign(T.base, {
-      view: stat.reduce((s, v) => s + v.view, 0),
-      c2: stat.reduce((s, v) => s + v.c2, 0) / Math.max(1, stat.length),
-      c5: stat.reduce((s, v) => s + v.c5, 0) / Math.max(1, stat.length),
-      comp: stat.reduce((s, v) => s + v.comp, 0) / Math.max(1, stat.length),
-      avg: stat.reduce((s, v) => s + v.avg, 0) / Math.max(1, stat.length),
-      interNr: stat.reduce((s, v) => s + v.like + v.cmt + v.fav + v.shr, 0) / Math.max(1, stat.reduce((s, v) => s + v.view, 0)),
-      sub10k: stat.reduce((s, v) => s + v.sub, 0) / Math.max(1, stat.reduce((s, v) => s + v.view, 0)) * 10000,
-      n: stat.length
-    });
-    render();
   }
 
   /* ---------------- 纯静态汇总按钮（原始接口回溯说明） ---------------- */
@@ -841,31 +752,17 @@
     $('#downloadBtn').addEventListener('click', downloadBrief);
     $('#briefModal').addEventListener('click', (e) => { if (e.target.id === 'briefModal') closeModal('#briefModal'); });
 
-    $('#csvBtn').addEventListener('click', openCsv);
-    $('#csvClose').addEventListener('click', () => closeModal('#csvModal'));
-    $('#csvModal').addEventListener('click', (e) => { if (e.target.id === 'csvModal') closeModal('#csvModal'); });
-
-    let csvText = '';
-    $('#csvFile').addEventListener('change', (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      const rd = new FileReader();
-      rd.onload = () => { csvText = String(rd.result || ''); $('#csvMd').value = csvText.slice(0, 3000); toast('已读取文件：' + f.name); };
-      rd.readAsText(f, 'utf-8');
-    });
-
-    $('#csvDo').addEventListener('click', () => {
-      const text = ($('#csvMd').value || '').trim();
-      const body = csvText && csvText.length > text.length ? csvText : text;
-      if (!body) return toast('先粘贴 CSV 内容或选择文件');
-      try { applyCSV(body); closeModal('#csvModal'); } catch (err) { toast('CSV 解析失败：' + err.message); }
+    window.WarroomCSV.bindDialog({
+      toggle: (show) => show ? openModal('#csvModal') : closeModal('#csvModal'),
+      apply: applyCSV,
+      toast
     });
 
     $('#syncBtn').addEventListener('click', syncLatest);
     const sb = $('#sideBody'); if (sb) sb.addEventListener('scroll', syncSideCue, { passive: true });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeModal('#briefModal'); closeModal('#csvModal'); }
+      if (e.key === 'Escape') closeModal('#briefModal');
     });
 
     if (T.D.meta && T.D.meta.source) noteApi;

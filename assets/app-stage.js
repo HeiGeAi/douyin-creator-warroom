@@ -1416,6 +1416,7 @@
     const rad = (x) => 0.46 + 1.74 * clamp01(x);
     let worst = -1, drop = -1;
     for (let i = 0; i < layers.length - 1; i++) {
+      if (layers[i].v == null || layers[i + 1].v == null) continue;
       const d = 1 - (layers[i + 1].v / (layers[i].v || 1e-9));
       if (d > drop) { drop = d; worst = i + 1; }
     }
